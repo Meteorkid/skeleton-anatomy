@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import useStore from '../store/useStore'
-import { bones, getBoneById, boneCategories } from '../data/boneData'
+import { getRandomBoneId, getBoneById, boneCategories } from '../data/boneData'
 
 export default function QuizPanel() {
   const quizMode = useStore((s) => s.quizMode)
@@ -21,17 +21,10 @@ export default function QuizPanel() {
   const category = bone ? boneCategories.find((c) => c.id === bone.category) : null
 
   const pickRandomBone = () => {
-    const randomBone = bones[Math.floor(Math.random() * bones.length)]
-    setQuizBone(randomBone.id)
+    setQuizBone(getRandomBoneId())
     setShowHint(false)
     setInputValue('')
   }
-
-  useEffect(() => {
-    if (quizMode && !quizBone) {
-      pickRandomBone()
-    }
-  }, [quizMode, quizBone])
 
   const handleSubmit = () => {
     if (!bone || !inputValue.trim()) return

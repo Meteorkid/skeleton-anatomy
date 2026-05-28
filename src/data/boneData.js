@@ -8,7 +8,7 @@ export const boneCategories = [
 ]
 
 export const bones = [
-  // ========== 颅骨 (Skull) - 22 块 ==========
+  // ========== 颅骨 (Skull) - 23 块 ==========
   { id: 'frontal', nameZh: '额骨', nameEn: 'Frontal Bone', category: 'skull', descriptionZh: '构成前额和眼眶上部的单块骨头，保护大脑额叶。是颅骨前面最大的骨头。', descriptionEn: 'Forms the forehead and upper part of the eye sockets. The largest bone of the anterior cranium, protecting the frontal lobes.' },
   { id: 'parietal_l', nameZh: '左顶骨', nameEn: 'Left Parietal Bone', category: 'skull', descriptionZh: '位于颅顶两侧，左右各一，保护大脑顶叶。', descriptionEn: 'Paired bones forming the upper sides of the cranium, protecting the parietal lobes.' },
   { id: 'parietal_r', nameZh: '右顶骨', nameEn: 'Right Parietal Bone', category: 'skull', descriptionZh: '位于颅顶两侧，左右各一，保护大脑顶叶。', descriptionEn: 'Paired bones forming the upper sides of the cranium, protecting the parietal lobes.' },
@@ -98,15 +98,15 @@ export const bones = [
 
   // ========== 上肢 (Upper Limb) - 64 块 ==========
   { id: 'clavicle_l', nameZh: '左锁骨', nameEn: 'Left Clavicle', category: 'upper_limb', descriptionZh: 'S 形长骨，连接胸骨和肩胛骨，可在皮下摸到。', descriptionEn: 'S-shaped bone connecting sternum to scapula, easily palpable under skin.' },
-  { id: 'clavicle_r', nameZh: '右锁骨', nameEn: 'Right Clavicle', category: 'upper_limb', descriptionZh: 'S 形长骨，连接胸骨和肩胛骨。', descriptionEn: 'S-shaped bone connecting sternum to scapula.' },
+  { id: 'clavicle_r', nameZh: '右锁骨', nameEn: 'Right Clavicle', category: 'upper_limb', descriptionZh: 'S 形长骨，连接胸骨和肩胛骨，可在皮下摸到。', descriptionEn: 'S-shaped bone connecting sternum to scapula, easily palpable under skin.' },
   { id: 'scapula_l', nameZh: '左肩胛骨', nameEn: 'Left Scapula', category: 'upper_limb', descriptionZh: '三角形扁骨，位于背部上方，与肱骨和锁骨形成肩关节。', descriptionEn: 'Triangular flat bone on the upper back, forms shoulder joint with humerus and clavicle.' },
-  { id: 'scapula_r', nameZh: '右肩胛骨', nameEn: 'Right Scapula', category: 'upper_limb', descriptionZh: '三角形扁骨，位于背部上方。', descriptionEn: 'Triangular flat bone on the upper back.' },
+  { id: 'scapula_r', nameZh: '右肩胛骨', nameEn: 'Right Scapula', category: 'upper_limb', descriptionZh: '三角形扁骨，位于背部上方，与肱骨和锁骨形成肩关节。', descriptionEn: 'Triangular flat bone on the upper back, forms shoulder joint with humerus and clavicle.' },
   { id: 'humerus_l', nameZh: '左肱骨', nameEn: 'Left Humerus', category: 'upper_limb', descriptionZh: '上臂最长的骨头，连接肩关节和肘关节。', descriptionEn: 'Longest bone of the upper arm, connects shoulder to elbow.' },
-  { id: 'humerus_r', nameZh: '右肱骨', nameEn: 'Right Humerus', category: 'upper_limb', descriptionZh: '上臂最长的骨头。', descriptionEn: 'Longest bone of the upper arm.' },
+  { id: 'humerus_r', nameZh: '右肱骨', nameEn: 'Right Humerus', category: 'upper_limb', descriptionZh: '上臂最长的骨头，连接肩关节和肘关节。', descriptionEn: 'Longest bone of the upper arm, connects shoulder to elbow.' },
   { id: 'radius_l', nameZh: '左桡骨', nameEn: 'Left Radius', category: 'upper_limb', descriptionZh: '前臂外侧（拇指侧）的骨头，参与腕关节和肘关节。', descriptionEn: 'Lateral forearm bone (thumb side), participates in wrist and elbow joints.' },
-  { id: 'radius_r', nameZh: '右桡骨', nameEn: 'Right Radius', category: 'upper_limb', descriptionZh: '前臂外侧的骨头。', descriptionEn: 'Lateral forearm bone.' },
+  { id: 'radius_r', nameZh: '右桡骨', nameEn: 'Right Radius', category: 'upper_limb', descriptionZh: '前臂外侧（拇指侧）的骨头，参与腕关节和肘关节。', descriptionEn: 'Lateral forearm bone (thumb side), participates in wrist and elbow joints.' },
   { id: 'ulna_l', nameZh: '左尺骨', nameEn: 'Left Ulna', category: 'upper_limb', descriptionZh: '前臂内侧（小指侧）的骨头，构成肘关节的主要部分。', descriptionEn: 'Medial forearm bone (pinky side), forms the main part of the elbow joint.' },
-  { id: 'ulna_r', nameZh: '右尺骨', nameEn: 'Right Ulna', category: 'upper_limb', descriptionZh: '前臂内侧的骨头。', descriptionEn: 'Medial forearm bone.' },
+  { id: 'ulna_r', nameZh: '右尺骨', nameEn: 'Right Ulna', category: 'upper_limb', descriptionZh: '前臂内侧（小指侧）的骨头，构成肘关节的主要部分。', descriptionEn: 'Medial forearm bone (pinky side), forms the main part of the elbow joint.' },
   // 手骨 - 左手 27 块
   { id: 'scaphoid_l', nameZh: '左舟骨', nameEn: 'Left Scaphoid', category: 'upper_limb', descriptionZh: '腕骨之一，近排腕骨最大的一块。', descriptionEn: 'Largest bone of the proximal row of carpals.' },
   { id: 'lunate_l', nameZh: '左月骨', nameEn: 'Left Lunate', category: 'upper_limb', descriptionZh: '腕骨之一，形似新月。', descriptionEn: 'Moon-shaped carpal bone.' },
@@ -136,20 +136,20 @@ export const bones = [
   { id: 'pp_pinky_l', nameZh: '左小指近节指骨', nameEn: 'Left Pinky Proximal Phalanx', category: 'upper_limb', descriptionZh: '小指近节指骨。', descriptionEn: 'Pinky proximal phalanx.' },
   { id: 'mp_pinky_l', nameZh: '左小指中节指骨', nameEn: 'Left Pinky Middle Phalanx', category: 'upper_limb', descriptionZh: '小指中节指骨。', descriptionEn: 'Pinky middle phalanx.' },
   { id: 'dp_pinky_l', nameZh: '左小指远节指骨', nameEn: 'Left Pinky Distal Phalanx', category: 'upper_limb', descriptionZh: '小指远节指骨。', descriptionEn: 'Pinky distal phalanx.' },
-  // 手骨 - 右手（镜像，简写）
-  { id: 'scaphoid_r', nameZh: '右舟骨', nameEn: 'Right Scaphoid', category: 'upper_limb', descriptionZh: '腕骨之一。', descriptionEn: 'Carpal bone.' },
-  { id: 'lunate_r', nameZh: '右月骨', nameEn: 'Right Lunate', category: 'upper_limb', descriptionZh: '腕骨之一。', descriptionEn: 'Carpal bone.' },
-  { id: 'triquetrum_r', nameZh: '右三角骨', nameEn: 'Right Triquetrum', category: 'upper_limb', descriptionZh: '腕骨之一。', descriptionEn: 'Carpal bone.' },
-  { id: 'pisiform_r', nameZh: '右豌豆骨', nameEn: 'Right Pisiform', category: 'upper_limb', descriptionZh: '腕骨之一。', descriptionEn: 'Carpal bone.' },
-  { id: 'trapezium_r', nameZh: '右大多角骨', nameEn: 'Right Trapezium', category: 'upper_limb', descriptionZh: '腕骨之一。', descriptionEn: 'Carpal bone.' },
-  { id: 'trapezoid_r', nameZh: '右小多角骨', nameEn: 'Right Trapezoid', category: 'upper_limb', descriptionZh: '腕骨之一。', descriptionEn: 'Carpal bone.' },
-  { id: 'capitate_r', nameZh: '右头状骨', nameEn: 'Right Capitate', category: 'upper_limb', descriptionZh: '腕骨之一。', descriptionEn: 'Carpal bone.' },
-  { id: 'hamate_r', nameZh: '右钩骨', nameEn: 'Right Hamate', category: 'upper_limb', descriptionZh: '腕骨之一。', descriptionEn: 'Carpal bone.' },
-  { id: 'mc1_r', nameZh: '右第1掌骨', nameEn: 'Right Metacarpal 1', category: 'upper_limb', descriptionZh: '拇指的掌骨。', descriptionEn: 'Thumb metacarpal.' },
-  { id: 'mc2_r', nameZh: '右第2掌骨', nameEn: 'Right Metacarpal 2', category: 'upper_limb', descriptionZh: '食指的掌骨。', descriptionEn: 'Index metacarpal.' },
-  { id: 'mc3_r', nameZh: '右第3掌骨', nameEn: 'Right Metacarpal 3', category: 'upper_limb', descriptionZh: '中指的掌骨。', descriptionEn: 'Middle metacarpal.' },
-  { id: 'mc4_r', nameZh: '右第4掌骨', nameEn: 'Right Metacarpal 4', category: 'upper_limb', descriptionZh: '无名指的掌骨。', descriptionEn: 'Ring metacarpal.' },
-  { id: 'mc5_r', nameZh: '右第5掌骨', nameEn: 'Right Metacarpal 5', category: 'upper_limb', descriptionZh: '小指的掌骨。', descriptionEn: 'Pinky metacarpal.' },
+  // 手骨 - 右手（镜像）
+  { id: 'scaphoid_r', nameZh: '右舟骨', nameEn: 'Right Scaphoid', category: 'upper_limb', descriptionZh: '腕骨之一，近排腕骨最大的一块。', descriptionEn: 'Largest bone of the proximal row of carpals.' },
+  { id: 'lunate_r', nameZh: '右月骨', nameEn: 'Right Lunate', category: 'upper_limb', descriptionZh: '腕骨之一，形似新月。', descriptionEn: 'Moon-shaped carpal bone.' },
+  { id: 'triquetrum_r', nameZh: '右三角骨', nameEn: 'Right Triquetrum', category: 'upper_limb', descriptionZh: '腕骨之一，近排腕骨最内侧。', descriptionEn: 'Medial bone of the proximal carpal row.' },
+  { id: 'pisiform_r', nameZh: '右豌豆骨', nameEn: 'Right Pisiform', category: 'upper_limb', descriptionZh: '腕骨中最小的籽骨。', descriptionEn: 'Smallest sesamoid bone in the carpus.' },
+  { id: 'trapezium_r', nameZh: '右大多角骨', nameEn: 'Right Trapezium', category: 'upper_limb', descriptionZh: '腕骨之一，与第1掌骨形成鞍状关节。', descriptionEn: 'Articulates with the first metacarpal, forming a saddle joint.' },
+  { id: 'trapezoid_r', nameZh: '右小多角骨', nameEn: 'Right Trapezoid', category: 'upper_limb', descriptionZh: '腕骨之一，远排腕骨中最小的。', descriptionEn: 'Smallest bone in the distal row of carpals.' },
+  { id: 'capitate_r', nameZh: '右头状骨', nameEn: 'Right Capitate', category: 'upper_limb', descriptionZh: '腕骨中最大的，位于腕部中央。', descriptionEn: 'Largest carpal bone, located at the center of the wrist.' },
+  { id: 'hamate_r', nameZh: '右钩骨', nameEn: 'Right Hamate', category: 'upper_limb', descriptionZh: '腕骨之一，掌侧有特征性的钩突。', descriptionEn: 'Distinguished by its hook-like hamulus on the palmar surface.' },
+  { id: 'mc1_r', nameZh: '右第1掌骨', nameEn: 'Right Metacarpal 1', category: 'upper_limb', descriptionZh: '拇指的掌骨，最短最粗。', descriptionEn: 'Thumb metacarpal, shortest and thickest.' },
+  { id: 'mc2_r', nameZh: '右第2掌骨', nameEn: 'Right Metacarpal 2', category: 'upper_limb', descriptionZh: '食指的掌骨。', descriptionEn: 'Index finger metacarpal.' },
+  { id: 'mc3_r', nameZh: '右第3掌骨', nameEn: 'Right Metacarpal 3', category: 'upper_limb', descriptionZh: '中指的掌骨。', descriptionEn: 'Middle finger metacarpal.' },
+  { id: 'mc4_r', nameZh: '右第4掌骨', nameEn: 'Right Metacarpal 4', category: 'upper_limb', descriptionZh: '无名指的掌骨。', descriptionEn: 'Ring finger metacarpal.' },
+  { id: 'mc5_r', nameZh: '右第5掌骨', nameEn: 'Right Metacarpal 5', category: 'upper_limb', descriptionZh: '小指的掌骨。', descriptionEn: 'Pinky finger metacarpal.' },
   { id: 'pp_thumb_r', nameZh: '右拇指近节指骨', nameEn: 'Right Thumb Proximal Phalanx', category: 'upper_limb', descriptionZh: '拇指近节指骨。', descriptionEn: 'Thumb proximal phalanx.' },
   { id: 'dp_thumb_r', nameZh: '右拇指远节指骨', nameEn: 'Right Thumb Distal Phalanx', category: 'upper_limb', descriptionZh: '拇指远节指骨。', descriptionEn: 'Thumb distal phalanx.' },
   { id: 'pp_index_r', nameZh: '右食指近节指骨', nameEn: 'Right Index Proximal Phalanx', category: 'upper_limb', descriptionZh: '食指近节指骨。', descriptionEn: 'Index proximal phalanx.' },
@@ -167,23 +167,23 @@ export const bones = [
 
   // ========== 下肢 (Lower Limb) - 62 块 ==========
   { id: 'hip_l', nameZh: '左髋骨', nameEn: 'Left Hip Bone', category: 'lower_limb', descriptionZh: '由髂骨、坐骨和耻骨融合而成，构成骨盆的侧壁。', descriptionEn: 'Formed by fused ilium, ischium, and pubis, forms the lateral pelvic wall.' },
-  { id: 'hip_r', nameZh: '右髋骨', nameEn: 'Right Hip Bone', category: 'lower_limb', descriptionZh: '由髂骨、坐骨和耻骨融合而成。', descriptionEn: 'Formed by fused ilium, ischium, and pubis.' },
+  { id: 'hip_r', nameZh: '右髋骨', nameEn: 'Right Hip Bone', category: 'lower_limb', descriptionZh: '由髂骨、坐骨和耻骨融合而成，构成骨盆的侧壁。', descriptionEn: 'Formed by fused ilium, ischium, and pubis, forms the lateral pelvic wall.' },
   { id: 'femur_l', nameZh: '左股骨', nameEn: 'Left Femur', category: 'lower_limb', descriptionZh: '人体最长、最强壮的骨头，连接髋关节和膝关节。', descriptionEn: 'The longest and strongest bone in the body, connects hip to knee.' },
-  { id: 'femur_r', nameZh: '右股骨', nameEn: 'Right Femur', category: 'lower_limb', descriptionZh: '人体最长、最强壮的骨头。', descriptionEn: 'Longest and strongest bone in the body.' },
+  { id: 'femur_r', nameZh: '右股骨', nameEn: 'Right Femur', category: 'lower_limb', descriptionZh: '人体最长、最强壮的骨头，连接髋关节和膝关节。', descriptionEn: 'The longest and strongest bone in the body, connects hip to knee.' },
   { id: 'patella_l', nameZh: '左髌骨', nameEn: 'Left Patella', category: 'lower_limb', descriptionZh: '即膝盖骨，人体最大的籽骨，保护膝关节前方。', descriptionEn: 'Kneecap, the largest sesamoid bone, protects the front of the knee joint.' },
-  { id: 'patella_r', nameZh: '右髌骨', nameEn: 'Right Patella', category: 'lower_limb', descriptionZh: '即膝盖骨。', descriptionEn: 'Kneecap.' },
+  { id: 'patella_r', nameZh: '右髌骨', nameEn: 'Right Patella', category: 'lower_limb', descriptionZh: '即膝盖骨，人体最大的籽骨，保护膝关节前方。', descriptionEn: 'Kneecap, the largest sesamoid bone, protects the front of the knee joint.' },
   { id: 'tibia_l', nameZh: '左胫骨', nameEn: 'Left Tibia', category: 'lower_limb', descriptionZh: '小腿内侧较大的骨头，承受体重的主要骨骼。', descriptionEn: 'Larger bone of the medial leg, bears most of the body weight.' },
-  { id: 'tibia_r', nameZh: '右胫骨', nameEn: 'Right Tibia', category: 'lower_limb', descriptionZh: '小腿内侧较大的骨头。', descriptionEn: 'Larger bone of the medial leg.' },
+  { id: 'tibia_r', nameZh: '右胫骨', nameEn: 'Right Tibia', category: 'lower_limb', descriptionZh: '小腿内侧较大的骨头，承受体重的主要骨骼。', descriptionEn: 'Larger bone of the medial leg, bears most of the body weight.' },
   { id: 'fibula_l', nameZh: '左腓骨', nameEn: 'Left Fibula', category: 'lower_limb', descriptionZh: '小腿外侧细长的骨头，不直接承重，提供肌肉附着点。', descriptionEn: 'Slender lateral leg bone, does not bear weight directly, provides muscle attachment.' },
-  { id: 'fibula_r', nameZh: '右腓骨', nameEn: 'Right Fibula', category: 'lower_limb', descriptionZh: '小腿外侧细长的骨头。', descriptionEn: 'Slender lateral leg bone.' },
+  { id: 'fibula_r', nameZh: '右腓骨', nameEn: 'Right Fibula', category: 'lower_limb', descriptionZh: '小腿外侧细长的骨头，不直接承重，提供肌肉附着点。', descriptionEn: 'Slender lateral leg bone, does not bear weight directly, provides muscle attachment.' },
   // 足骨 - 左足 26 块
   { id: 'talus_l', nameZh: '左距骨', nameEn: 'Left Talus', category: 'lower_limb', descriptionZh: '踝关节的主要骨头，连接小腿和足部。', descriptionEn: 'Ankle bone, connects the leg to the foot.' },
   { id: 'calcaneus_l', nameZh: '左跟骨', nameEn: 'Left Calcaneus', category: 'lower_limb', descriptionZh: '即脚跟骨，足部最大的骨头。', descriptionEn: 'Heel bone, the largest bone of the foot.' },
   { id: 'navicular_l', nameZh: '左足舟骨', nameEn: 'Left Navicular', category: 'lower_limb', descriptionZh: '足骨之一，位于足内侧。', descriptionEn: 'Medial foot bone.' },
   { id: 'cuboid_l', nameZh: '左骰骨', nameEn: 'Left Cuboid', category: 'lower_limb', descriptionZh: '足骨之一，位于足外侧。', descriptionEn: 'Lateral foot bone.' },
-  { id: 'cuneiform_med_l', nameZh: '左内侧楔骨', nameEn: 'Left Medial Cuneiform', category: 'lower_limb', descriptionZh: '楔骨之一。', descriptionEn: 'Medial cuneiform.' },
-  { id: 'cuneiform_mid_l', nameZh: '左中间楔骨', nameEn: 'Left Middle Cuneiform', category: 'lower_limb', descriptionZh: '楔骨之一。', descriptionEn: 'Middle cuneiform.' },
-  { id: 'cuneiform_lat_l', nameZh: '左外侧楔骨', nameEn: 'Left Lateral Cuneiform', category: 'lower_limb', descriptionZh: '楔骨之一。', descriptionEn: 'Lateral cuneiform.' },
+  { id: 'cuneiform_med_l', nameZh: '左内侧楔骨', nameEn: 'Left Medial Cuneiform', category: 'lower_limb', descriptionZh: '楔骨之一，位于足内侧。', descriptionEn: 'Medial cuneiform, on the inner side of the foot.' },
+  { id: 'cuneiform_mid_l', nameZh: '左中间楔骨', nameEn: 'Left Middle Cuneiform', category: 'lower_limb', descriptionZh: '楔骨之一，位于足中部。', descriptionEn: 'Middle cuneiform, at the center of the midfoot.' },
+  { id: 'cuneiform_lat_l', nameZh: '左外侧楔骨', nameEn: 'Left Lateral Cuneiform', category: 'lower_limb', descriptionZh: '楔骨之一，位于足外侧。', descriptionEn: 'Lateral cuneiform, on the outer side of the foot.' },
   { id: 'mt1_l', nameZh: '左第1跖骨', nameEn: 'Left Metatarsal 1', category: 'lower_limb', descriptionZh: '大脚趾的跖骨，最粗。', descriptionEn: 'Big toe metatarsal, thickest.' },
   { id: 'mt2_l', nameZh: '左第2跖骨', nameEn: 'Left Metatarsal 2', category: 'lower_limb', descriptionZh: '第2跖骨。', descriptionEn: 'Second metatarsal.' },
   { id: 'mt3_l', nameZh: '左第3跖骨', nameEn: 'Left Metatarsal 3', category: 'lower_limb', descriptionZh: '第3跖骨。', descriptionEn: 'Third metatarsal.' },
@@ -204,32 +204,32 @@ export const bones = [
   { id: 'mp_toe5_l', nameZh: '左第5趾中节趾骨', nameEn: 'Left 5th Toe Middle Phalanx', category: 'lower_limb', descriptionZh: '小脚趾中节趾骨。', descriptionEn: 'Little toe middle phalanx.' },
   { id: 'dp_toe5_l', nameZh: '左第5趾远节趾骨', nameEn: 'Left 5th Toe Distal Phalanx', category: 'lower_limb', descriptionZh: '小脚趾远节趾骨。', descriptionEn: 'Little toe distal phalanx.' },
   // 足骨 - 右足（镜像）
-  { id: 'talus_r', nameZh: '右距骨', nameEn: 'Right Talus', category: 'lower_limb', descriptionZh: '踝关节的主要骨头。', descriptionEn: 'Ankle bone.' },
-  { id: 'calcaneus_r', nameZh: '右跟骨', nameEn: 'Right Calcaneus', category: 'lower_limb', descriptionZh: '脚跟骨。', descriptionEn: 'Heel bone.' },
-  { id: 'navicular_r', nameZh: '右足舟骨', nameEn: 'Right Navicular', category: 'lower_limb', descriptionZh: '足骨之一。', descriptionEn: 'Foot bone.' },
-  { id: 'cuboid_r', nameZh: '右骰骨', nameEn: 'Right Cuboid', category: 'lower_limb', descriptionZh: '足骨之一。', descriptionEn: 'Foot bone.' },
-  { id: 'cuneiform_med_r', nameZh: '右内侧楔骨', nameEn: 'Right Medial Cuneiform', category: 'lower_limb', descriptionZh: '楔骨之一。', descriptionEn: 'Cuneiform.' },
-  { id: 'cuneiform_mid_r', nameZh: '右中间楔骨', nameEn: 'Right Middle Cuneiform', category: 'lower_limb', descriptionZh: '楔骨之一。', descriptionEn: 'Cuneiform.' },
-  { id: 'cuneiform_lat_r', nameZh: '右外侧楔骨', nameEn: 'Right Lateral Cuneiform', category: 'lower_limb', descriptionZh: '楔骨之一。', descriptionEn: 'Cuneiform.' },
-  { id: 'mt1_r', nameZh: '右第1跖骨', nameEn: 'Right Metatarsal 1', category: 'lower_limb', descriptionZh: '大脚趾的跖骨。', descriptionEn: 'Big toe metatarsal.' },
+  { id: 'talus_r', nameZh: '右距骨', nameEn: 'Right Talus', category: 'lower_limb', descriptionZh: '踝关节的主要骨头，连接小腿和足部。', descriptionEn: 'Ankle bone, connects the leg to the foot.' },
+  { id: 'calcaneus_r', nameZh: '右跟骨', nameEn: 'Right Calcaneus', category: 'lower_limb', descriptionZh: '即脚跟骨，足部最大的骨头。', descriptionEn: 'Heel bone, the largest bone of the foot.' },
+  { id: 'navicular_r', nameZh: '右足舟骨', nameEn: 'Right Navicular', category: 'lower_limb', descriptionZh: '足骨之一，位于足内侧。', descriptionEn: 'Medial foot bone.' },
+  { id: 'cuboid_r', nameZh: '右骰骨', nameEn: 'Right Cuboid', category: 'lower_limb', descriptionZh: '足骨之一，位于足外侧。', descriptionEn: 'Lateral foot bone.' },
+  { id: 'cuneiform_med_r', nameZh: '右内侧楔骨', nameEn: 'Right Medial Cuneiform', category: 'lower_limb', descriptionZh: '楔骨之一，位于足内侧。', descriptionEn: 'Medial cuneiform, on the inner side of the foot.' },
+  { id: 'cuneiform_mid_r', nameZh: '右中间楔骨', nameEn: 'Right Middle Cuneiform', category: 'lower_limb', descriptionZh: '楔骨之一，位于足中部。', descriptionEn: 'Middle cuneiform, at the center of the midfoot.' },
+  { id: 'cuneiform_lat_r', nameZh: '右外侧楔骨', nameEn: 'Right Lateral Cuneiform', category: 'lower_limb', descriptionZh: '楔骨之一，位于足外侧。', descriptionEn: 'Lateral cuneiform, on the outer side of the foot.' },
+  { id: 'mt1_r', nameZh: '右第1跖骨', nameEn: 'Right Metatarsal 1', category: 'lower_limb', descriptionZh: '大脚趾的跖骨，最粗。', descriptionEn: 'Big toe metatarsal, thickest.' },
   { id: 'mt2_r', nameZh: '右第2跖骨', nameEn: 'Right Metatarsal 2', category: 'lower_limb', descriptionZh: '第2跖骨。', descriptionEn: 'Second metatarsal.' },
   { id: 'mt3_r', nameZh: '右第3跖骨', nameEn: 'Right Metatarsal 3', category: 'lower_limb', descriptionZh: '第3跖骨。', descriptionEn: 'Third metatarsal.' },
   { id: 'mt4_r', nameZh: '右第4跖骨', nameEn: 'Right Metatarsal 4', category: 'lower_limb', descriptionZh: '第4跖骨。', descriptionEn: 'Fourth metatarsal.' },
   { id: 'mt5_r', nameZh: '右第5跖骨', nameEn: 'Right Metatarsal 5', category: 'lower_limb', descriptionZh: '小脚趾的跖骨。', descriptionEn: 'Little toe metatarsal.' },
   { id: 'pp_bigtoe_r', nameZh: '右大脚趾近节趾骨', nameEn: 'Right Big Toe Proximal Phalanx', category: 'lower_limb', descriptionZh: '大脚趾近节趾骨。', descriptionEn: 'Big toe proximal phalanx.' },
   { id: 'dp_bigtoe_r', nameZh: '右大脚趾远节趾骨', nameEn: 'Right Big Toe Distal Phalanx', category: 'lower_limb', descriptionZh: '大脚趾远节趾骨。', descriptionEn: 'Big toe distal phalanx.' },
-  { id: 'pp_toe2_r', nameZh: '右第2趾近节趾骨', nameEn: 'Right 2nd Toe Proximal Phalanx', category: 'lower_limb', descriptionZh: '第2趾近节趾骨。', descriptionEn: 'Proximal phalanx.' },
-  { id: 'mp_toe2_r', nameZh: '右第2趾中节趾骨', nameEn: 'Right 2nd Toe Middle Phalanx', category: 'lower_limb', descriptionZh: '第2趾中节趾骨。', descriptionEn: 'Middle phalanx.' },
-  { id: 'dp_toe2_r', nameZh: '右第2趾远节趾骨', nameEn: 'Right 2nd Toe Distal Phalanx', category: 'lower_limb', descriptionZh: '第2趾远节趾骨。', descriptionEn: 'Distal phalanx.' },
-  { id: 'pp_toe3_r', nameZh: '右第3趾近节趾骨', nameEn: 'Right 3rd Toe Proximal Phalanx', category: 'lower_limb', descriptionZh: '第3趾近节趾骨。', descriptionEn: 'Proximal phalanx.' },
-  { id: 'mp_toe3_r', nameZh: '右第3趾中节趾骨', nameEn: 'Right 3rd Toe Middle Phalanx', category: 'lower_limb', descriptionZh: '第3趾中节趾骨。', descriptionEn: 'Middle phalanx.' },
-  { id: 'dp_toe3_r', nameZh: '右第3趾远节趾骨', nameEn: 'Right 3rd Toe Distal Phalanx', category: 'lower_limb', descriptionZh: '第3趾远节趾骨。', descriptionEn: 'Distal phalanx.' },
-  { id: 'pp_toe4_r', nameZh: '右第4趾近节趾骨', nameEn: 'Right 4th Toe Proximal Phalanx', category: 'lower_limb', descriptionZh: '第4趾近节趾骨。', descriptionEn: 'Proximal phalanx.' },
-  { id: 'mp_toe4_r', nameZh: '右第4趾中节趾骨', nameEn: 'Right 4th Toe Middle Phalanx', category: 'lower_limb', descriptionZh: '第4趾中节趾骨。', descriptionEn: 'Middle phalanx.' },
-  { id: 'dp_toe4_r', nameZh: '右第4趾远节趾骨', nameEn: 'Right 4th Toe Distal Phalanx', category: 'lower_limb', descriptionZh: '第4趾远节趾骨。', descriptionEn: 'Distal phalanx.' },
-  { id: 'pp_toe5_r', nameZh: '右第5趾近节趾骨', nameEn: 'Right 5th Toe Proximal Phalanx', category: 'lower_limb', descriptionZh: '小脚趾近节趾骨。', descriptionEn: 'Proximal phalanx.' },
-  { id: 'mp_toe5_r', nameZh: '右第5趾中节趾骨', nameEn: 'Right 5th Toe Middle Phalanx', category: 'lower_limb', descriptionZh: '小脚趾中节趾骨。', descriptionEn: 'Middle phalanx.' },
-  { id: 'dp_toe5_r', nameZh: '右第5趾远节趾骨', nameEn: 'Right 5th Toe Distal Phalanx', category: 'lower_limb', descriptionZh: '小脚趾远节趾骨。', descriptionEn: 'Distal phalanx.' },
+  { id: 'pp_toe2_r', nameZh: '右第2趾近节趾骨', nameEn: 'Right 2nd Toe Proximal Phalanx', category: 'lower_limb', descriptionZh: '第2趾近节趾骨。', descriptionEn: 'Second toe proximal phalanx.' },
+  { id: 'mp_toe2_r', nameZh: '右第2趾中节趾骨', nameEn: 'Right 2nd Toe Middle Phalanx', category: 'lower_limb', descriptionZh: '第2趾中节趾骨。', descriptionEn: 'Second toe middle phalanx.' },
+  { id: 'dp_toe2_r', nameZh: '右第2趾远节趾骨', nameEn: 'Right 2nd Toe Distal Phalanx', category: 'lower_limb', descriptionZh: '第2趾远节趾骨。', descriptionEn: 'Second toe distal phalanx.' },
+  { id: 'pp_toe3_r', nameZh: '右第3趾近节趾骨', nameEn: 'Right 3rd Toe Proximal Phalanx', category: 'lower_limb', descriptionZh: '第3趾近节趾骨。', descriptionEn: 'Third toe proximal phalanx.' },
+  { id: 'mp_toe3_r', nameZh: '右第3趾中节趾骨', nameEn: 'Right 3rd Toe Middle Phalanx', category: 'lower_limb', descriptionZh: '第3趾中节趾骨。', descriptionEn: 'Third toe middle phalanx.' },
+  { id: 'dp_toe3_r', nameZh: '右第3趾远节趾骨', nameEn: 'Right 3rd Toe Distal Phalanx', category: 'lower_limb', descriptionZh: '第3趾远节趾骨。', descriptionEn: 'Third toe distal phalanx.' },
+  { id: 'pp_toe4_r', nameZh: '右第4趾近节趾骨', nameEn: 'Right 4th Toe Proximal Phalanx', category: 'lower_limb', descriptionZh: '第4趾近节趾骨。', descriptionEn: 'Fourth toe proximal phalanx.' },
+  { id: 'mp_toe4_r', nameZh: '右第4趾中节趾骨', nameEn: 'Right 4th Toe Middle Phalanx', category: 'lower_limb', descriptionZh: '第4趾中节趾骨。', descriptionEn: 'Fourth toe middle phalanx.' },
+  { id: 'dp_toe4_r', nameZh: '右第4趾远节趾骨', nameEn: 'Right 4th Toe Distal Phalanx', category: 'lower_limb', descriptionZh: '第4趾远节趾骨。', descriptionEn: 'Fourth toe distal phalanx.' },
+  { id: 'pp_toe5_r', nameZh: '右第5趾近节趾骨', nameEn: 'Right 5th Toe Proximal Phalanx', category: 'lower_limb', descriptionZh: '小脚趾近节趾骨。', descriptionEn: 'Little toe proximal phalanx.' },
+  { id: 'mp_toe5_r', nameZh: '右第5趾中节趾骨', nameEn: 'Right 5th Toe Middle Phalanx', category: 'lower_limb', descriptionZh: '小脚趾中节趾骨。', descriptionEn: 'Little toe middle phalanx.' },
+  { id: 'dp_toe5_r', nameZh: '右第5趾远节趾骨', nameEn: 'Right 5th Toe Distal Phalanx', category: 'lower_limb', descriptionZh: '小脚趾远节趾骨。', descriptionEn: 'Little toe distal phalanx.' },
 ]
 
 export function getBoneById(id) {
@@ -250,4 +250,8 @@ export function searchBones(query) {
       b.nameEn.toLowerCase().includes(q) ||
       b.id.includes(q)
   )
+}
+
+export function getRandomBoneId() {
+  return bones[Math.floor(Math.random() * bones.length)].id
 }

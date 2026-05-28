@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import useStore from '../store/useStore'
-import { bones, boneCategories, getBonesByCategory, searchBones } from '../data/boneData'
+import { bones, boneCategories, getBonesByCategory } from '../data/boneData'
 
 export default function Sidebar() {
   const searchQuery = useStore((s) => s.searchQuery)

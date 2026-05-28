@@ -7,7 +7,7 @@ import CameraController from './CameraController'
 import useStore from '../store/useStore'
 
 // 预加载 GLB 模型
-useGLTF.preload('/models/skeletal_system.glb')
+useGLTF.preload('/models/ct_derived_human_skeleton.glb')
 
 const DARK_BG = '#1a1a2e'
 const LIGHT_BG = '#e8e0d8'

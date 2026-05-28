@@ -55,7 +55,7 @@ const useStore = create((set) => ({
   setCategory: (c) => set({ activeCategory: c }),
 
   // 测验模式
-  startQuiz: () => set({ quizMode: true, quizBone: null, quizAnswer: '', quizResult: null }),
+  startQuiz: (initialBoneId = null) => set({ quizMode: true, quizBone: initialBoneId, quizAnswer: '', quizResult: null }),
   stopQuiz: () => set({ quizMode: false, quizBone: null, quizAnswer: '', quizResult: null }),
   setQuizBone: (id) => set({ quizBone: id, quizAnswer: '', quizResult: null }),
   setQuizAnswer: (ans) => set({ quizAnswer: ans }),

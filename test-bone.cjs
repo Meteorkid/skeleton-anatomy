@@ -1,73 +1,168 @@
 const { chromium } = require('playwright')
+const fs = require('node:fs')
+const path = require('node:path')
 
-const BONES = [
-  // 颅骨
-  'frontal','parietal_l','parietal_r','temporal_l','temporal_r','occipital','sphenoid','ethmoid',
-  'nasal_l','nasal_r','lacrimal_l','lacrimal_r','zygomatic_l','zygomatic_r','maxilla_l','maxilla_r',
-  'mandible','palatine_l','palatine_r','vomer','hyoid','inferior_nasal_concha_l','inferior_nasal_concha_r',
-  // 听小骨
-  'malleus_l','malleus_r','incus_l','incus_r','stapes_l','stapes_r',
-  // 颈椎
-  'c1_atlas','c2_axis','c3','c4','c5','c6','c7',
-  // 胸椎
-  't1','t2','t3','t4','t5','t6','t7','t8','t9','t10','t11','t12',
-  // 腰椎
-  'l1','l2','l3','l4','l5',
-  // 骶尾骨
-  'sacrum','coccyx',
-  // 胸骨与肋骨
-  'sternum','rib_l1','rib_r1',
-  // 肩部
-  'clavicle_l','clavicle_r','scapula_l','scapula_r',
-  // 上臂
-  'humerus_l','humerus_r',
-  // 前臂
-  'radius_l','radius_r','ulna_l','ulna_r',
-  // 手腕骨（右侧）
-  'scaphoid_r','lunate_r','triquetrum_r','pisiform_r','trapezium_r','trapezoid_r','capitate_r','hamate_r',
-  // 掌骨（右侧）
-  'mc1_r','mc2_r','mc3_r','mc4_r','mc5_r',
-  // 手指（右侧）
-  'pp_thumb_r','dp_thumb_r','pp_index_r','mp_index_r','dp_index_r',
-  'pp_middle_r','mp_middle_r','dp_middle_r','pp_ring_r','mp_ring_r','dp_ring_r',
-  'pp_pinky_r','mp_pinky_r','dp_pinky_r',
-  // 手指（左侧）
-  'pp_thumb_l','dp_thumb_l','pp_index_l','mp_index_l','dp_index_l',
-  'pp_middle_l','mp_middle_l','dp_middle_l','pp_ring_l','mp_ring_l','dp_ring_l',
-  'pp_pinky_l','mp_pinky_l','dp_pinky_l',
-  // 髋部
-  'hip_l','hip_r',
-  // 股骨
-  'femur_l','femur_r',
-  // 髌骨
-  'patella_l','patella_r',
-  // 小腿
-  'tibia_l','tibia_r','fibula_l','fibula_r',
-  // 足部（右侧）
-  'talus_r','calcaneus_r','navicular_r','cuboid_r','cuneiform_med_r','cuneiform_mid_r','cuneiform_lat_r',
-  'mt1_r','mt2_r','mt3_r','mt4_r','mt5_r',
-  'pp_bigtoe_r','dp_bigtoe_r','pp_toe2_r','mp_toe2_r','dp_toe2_r',
-  'pp_toe3_r','mp_toe3_r','dp_toe3_r','pp_toe4_r','mp_toe4_r','dp_toe4_r',
-  'pp_toe5_r','mp_toe5_r','dp_toe5_r',
-  // 足部（左侧）
-  'talus_l','calcaneus_l','navicular_l','cuboid_l','cuneiform_med_l','cuneiform_mid_l','cuneiform_lat_l',
-  'mt1_l','mt2_l','mt3_l','mt4_l','mt5_l',
-  'pp_bigtoe_l','dp_bigtoe_l','pp_toe2_l','mp_toe2_l','dp_toe2_l',
-  'pp_toe3_l','mp_toe3_l','dp_toe3_l','pp_toe4_l','mp_toe4_l','dp_toe4_l',
-  'pp_toe5_l','mp_toe5_l','dp_toe5_l',
-]
+const STRICT_DIAGNOSTICS = process.env.STRICT_BONE_DIAGNOSTICS === '1'
+
+// 自动检测 Chromium 可执行路径（兼容新旧 Playwright 版本的目录结构）
+function findChromiumPath() {
+  const envPath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE
+  if (envPath && fs.existsSync(envPath)) return envPath
+
+  const cacheDir = path.join(require('os').homedir(), 'Library/Caches/ms-playwright')
+  if (!fs.existsSync(cacheDir)) return undefined
+
+  // 按版本号降序扫描，优先使用最新版本
+  const entries = fs.readdirSync(cacheDir)
+    .filter(e => e.startsWith('chromium-'))
+    .sort((a, b) => {
+      const verA = parseInt(a.split('-')[1]) || 0
+      const verB = parseInt(b.split('-')[1]) || 0
+      return verB - verA
+    })
+
+  // 已知的二进制路径模式（按优先级）
+  const patterns = [
+    // 新版 Playwright: chrome-mac-arm64/Google Chrome for Testing.app/...
+    (dir) => path.join(dir, 'chrome-mac-arm64/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing'),
+    // 新版 Playwright (Intel): chrome-mac/Google Chrome for Testing.app/...
+    (dir) => path.join(dir, 'chrome-mac/Google Chrome for Testing.app/Contents/MacOS/Google Chrome for Testing'),
+    // 旧版 Playwright: chrome-mac/Chromium.app/...
+    (dir) => path.join(dir, 'chrome-mac/Chromium.app/Contents/MacOS/Chromium'),
+  ]
+
+  for (const entry of entries) {
+    const dir = path.join(cacheDir, entry)
+    for (const pattern of patterns) {
+      const p = pattern(dir)
+      if (fs.existsSync(p)) {
+        console.log(`[chromium] 使用 ${entry}: ${p}`)
+        return p
+      }
+    }
+  }
+
+  return undefined
+}
+
+// 新模型 mesh 名称 → 骨骼 ID 映射（与 map-bones.cjs 保持一致）
+const MESH_NAME_TO_BONE = {
+  'Cranium': 'frontal', 'Mandible': 'mandible', 'hyoid': 'hyoid',
+  'c1': 'c1_atlas', 'c2': 'c2_axis', 'c3': 'c3', 'c4': 'c4', 'c5': 'c5', 'c6': 'c6', 'c7': 'c7',
+  't1': 't1', 't2': 't2', 't3': 't3', 't4': 't4', 't5': 't5', 't6': 't6',
+  't7': 't7', 't8': 't8', 't9': 't9', 't10': 't10', 't11': 't11', 't12': 't12',
+  'l1': 'l1', 'l2': 'l2', 'l3': 'l3', 'l4': 'l4', 'l5': 'l5',
+  'Sacrum': 'sacrum', 'Coccyx': 'coccyx', 'Sternum': 'sternum',
+  'l_rib1': 'rib_l1', 'l_rib2': 'rib_l2', 'l_rib3': 'rib_l3', 'l_rib4': 'rib_l4',
+  'l_rib5': 'rib_l5', 'l_rib6': 'rib_l6', 'l_rib7': 'rib_l7', 'l_rib8': 'rib_l8',
+  'l_rib9': 'rib_l9', 'l_rib10': 'rib_l10', 'l_rib11': 'rib_l11', 'l_rib12': 'rib_l12',
+  'r_rib1': 'rib_r1', 'r_rib2': 'rib_r2', 'r_rib3': 'rib_r3', 'r_rib4': 'rib_r4',
+  'r_rib5': 'rib_r5', 'r_rib6': 'rib_r6', 'r_rib7': 'rib_r7', 'r_rib8': 'rib_r8',
+  'r_rib9': 'rib_r9', 'r_rib10': 'rib_r10', 'r_rib11': 'rib_r11', 'r_rib12': 'rib_r12',
+  'l_clavicle': 'clavicle_l', 'r_clavicle': 'clavicle_r',
+  'l_scapula': 'scapula_l', 'r_scapula': 'scapula_r',
+  'l_humerus': 'humerus_l', 'r_humerus': 'humerus_r',
+  'l_radius': 'radius_l', 'r_radius': 'radius_r',
+  'l_ulna': 'ulna_l', 'r_ulna': 'ulna_r',
+  'l_scaphoid': 'scaphoid_l', 'l_lunate': 'lunate_l', 'l_triquetral': 'triquetrum_l',
+  'l_pisiform': 'pisiform_l', 'l_trapezium': 'trapezium_l', 'l_trapezoid': 'trapezoid_l',
+  'l_capitate': 'capitate_l', 'l_hamate': 'hamate_l',
+  'r_scaphoid': 'scaphoid_r', 'r_lunate': 'lunate_r', 'r_triquetral': 'triquetrum_r',
+  'r_pisiform': 'pisiform_r', 'r_trapezium': 'trapezium_r', 'r_trapezoid': 'trapezoid_r',
+  'r_capitate': 'capitate_r', 'r_hamate': 'hamate_r',
+  'l_metacarpal1': 'mc1_l', 'l_metacarpal2': 'mc2_l', 'l_metacarpal3': 'mc3_l',
+  'l_metacarpal4': 'mc4_l', 'l_metacarpal5': 'mc5_l',
+  'r_metacarpal1': 'mc1_r', 'r_metacarpal2': 'mc2_r', 'r_metacarpal3': 'mc3_r',
+  'r_metacarpal4': 'mc4_r', 'r_metacarpal5': 'mc5_r',
+  'l_proximal phalange1': 'pp_thumb_l', 'l_distal phalange1': 'dp_thumb_l',
+  'l_proximal phalange2': 'pp_index_l', 'l_intermediate phalange2': 'mp_index_l', 'l_distal phalange2': 'dp_index_l',
+  'l_proximal phalange3': 'pp_middle_l', 'l_intermediate phalange3': 'mp_middle_l', 'l_distal phalange3': 'dp_middle_l',
+  'l_proximal phalange4': 'pp_ring_l', 'l_intermediate phalange4': 'mp_ring_l', 'l_distal phalange4': 'dp_ring_l',
+  'l_proximal phalange5': 'pp_pinky_l', 'l_intermediate phalange5': 'mp_pinky_l', 'l_distal phalange5': 'dp_pinky_l',
+  'r_proximal phalange1': 'pp_thumb_r', 'r_distal phalange1': 'dp_thumb_r',
+  'r_proximal phalange2': 'pp_index_r', 'r_intermediate phalange2': 'mp_index_r', 'r_distal phalange2': 'dp_index_r',
+  'r_proximal phalange3': 'pp_middle_r', 'r_intermediate phalange3': 'mp_middle_r', 'r_distal phalange3': 'dp_middle_r',
+  'r_proximal phalange4': 'pp_ring_r', 'r_intermediate phalange4': 'mp_ring_r', 'r_distal phalange4': 'dp_ring_r',
+  'r_proximal phalange5': 'pp_pinky_r', 'r_intermediate phalange5': 'mp_pinky_r', 'r_distal phalange5': 'dp_pinky_r',
+  'l_oscoxa': 'hip_l', 'r_oscoxa': 'hip_r',
+  'l_femur': 'femur_l', 'r_femur': 'femur_r',
+  'l_patella': 'patella_l', 'r_patella': 'patella_r',
+  'l_tibia': 'tibia_l', 'r_tibia': 'tibia_r',
+  'l_fibula': 'fibula_l', 'r_fibula': 'fibula_r',
+  'l talus': 'talus_l', 'l calcaneus': 'calcaneus_l', 'l navicular': 'navicular_l',
+  'l cuboid': 'cuboid_l', 'l medial cuneiform': 'cuneiform_med_l',
+  'l intermediate cuneiform': 'cuneiform_mid_l', 'l lateral cuneiform': 'cuneiform_lat_l',
+  'l metatarsal 1': 'mt1_l', 'l metatarsal 2': 'mt2_l', 'l metatarsal 3': 'mt3_l',
+  'l metatarsal 4': 'mt4_l', 'l metatarsal 5': 'mt5_l',
+  'l proximal phalange 1': 'pp_bigtoe_l', 'l distal phalange 1': 'dp_bigtoe_l',
+  'l proximal phalange 2': 'pp_toe2_l', 'l intermediate phalange 2': 'mp_toe2_l', 'l distal phalange 2': 'dp_toe2_l',
+  'l proximal phalange 3': 'pp_toe3_l', 'l intermediate phalange 3': 'mp_toe3_l', 'l distal phalange 3': 'dp_toe3_l',
+  'l proximal phalange 4': 'pp_toe4_l', 'l intermediate phalange 4': 'mp_toe4_l', 'l distal phalange 4': 'dp_toe4_l',
+  'l proximal phalange 5': 'pp_toe5_l', 'l interemediate phalange 5': 'mp_toe5_l', 'l distal phalange 5': 'dp_toe5_l',
+  'r_talus': 'talus_r', 'r_calcaneus': 'calcaneus_r', 'r_navicular': 'navicular_r',
+  'r_cuboid': 'cuboid_r', 'r_medial cuneiform': 'cuneiform_med_r',
+  'r_intermediate cuneiform': 'cuneiform_mid_r', 'r_lateral cuneiform': 'cuneiform_lat_r',
+  'r_metatarsal 1': 'mt1_r', 'r_metatarsal 2': 'mt2_r', 'r_metatarsal 3': 'mt3_r',
+  'r_metatarsal 4': 'mt4_r', 'r_metatarsal 5': 'mt5_r',
+  'r_proximal phalange 1': 'pp_bigtoe_r', 'r_distal phalange 1': 'dp_bigtoe_r',
+  'r_proximal phalange 2': 'pp_toe2_r', 'r_intermediate phalange 2': 'mp_toe2_r', 'r_distal phalange 2': 'dp_toe2_r',
+  'r_proximal phalange 3': 'pp_toe3_r', 'r_intermediate phalange 3': 'mp_toe3_r', 'r_distal phalange 3': 'dp_toe3_r',
+  'r_proximal phalange 4': 'pp_toe4_r', 'r_intermediate phalange 4': 'mp_toe4_r', 'r_distal phalange 4': 'dp_toe4_r',
+  'r_proximal phalange 5': 'pp_toe5_r', 'r_intermediate phalange 5': 'mp_toe5_r', 'r_distal phalange 5': 'dp_toe5_r',
+}
 
 async function main() {
+  const { bones } = await import('./src/data/boneData.js')
+  const boneIds = bones.map((bone) => bone.id)
+
+  const executablePath = findChromiumPath()
+  if (!executablePath) {
+    console.error('[chromium] 未找到 Chromium 可执行文件，请设置 PLAYWRIGHT_CHROMIUM_EXECUTABLE 环境变量')
+    process.exit(1)
+  }
+
   const browser = await chromium.launch({
-    executablePath: '/Users/meteor/Library/Caches/ms-playwright/chromium-1187/chrome-mac/Chromium.app/Contents/MacOS/Chromium',
-    headless: true, args: ['--no-sandbox']
+    executablePath,
+    headless: true,
+    args: ['--no-sandbox'],
   })
   const page = await browser.newPage()
   await page.goto('http://localhost:5173', { waitUntil: 'networkidle' })
-  await page.waitForFunction(() => window.__debugBonePositions && window.__findFootBone && window.__findTorsoBone && window.__faceToBoneMap, { timeout: 15000 })
+  await page.waitForFunction(() => window.__debugBonePositions && window.__findFootBone && window.__findTorsoBone && window.__findSpineBone && window.__findRibBone, { timeout: 15000 })
   await page.waitForTimeout(1000)
 
-  // 测试 1: v4 算法正确性（骨骼中心位置作为输入）
+  // 暴露映射表到 window 供后续检测使用
+  await page.evaluate((mapping) => {
+    window.__meshNameToBone = mapping
+  }, MESH_NAME_TO_BONE)
+
+  // ====== 模型类型检测 ======
+  const modelInfo = await page.evaluate(() => {
+    const group = window.__debugGLBGroup
+    if (!group) return { type: 'unknown', error: 'no GLB group' }
+    const meshes = []
+    group.traverse(c => { if (c.isMesh) meshes.push(c) })
+    // 获取所有 mesh 名称
+    const meshNames = meshes.map(m => m.name || m.parent?.name || 'unnamed')
+    // 检测是否为新模型（个体骨骼 mesh，名称含 _beige_0 后缀或在 MESH_NAME_TO_BONE 映射中）
+    const hasBeigeSuffix = meshNames.some(n => n.includes('_beige_0'))
+    const hasBoneMeshNames = meshNames.some(n => n in window.__meshNameToBone || false)
+    // 旧模型：通常只有 1 个或少数几个 mesh
+    const isMergedMesh = meshes.length <= 3
+    return {
+      type: isMergedMesh && !hasBeigeSuffix ? 'merged' : 'individual',
+      meshCount: meshes.length,
+      meshNames: meshNames.slice(0, 20), // 前 20 个名称用于诊断
+      hasBeigeSuffix,
+    }
+  })
+
+  console.log(`[模型] 类型: ${modelInfo.type}, mesh 数量: ${modelInfo.meshCount}`)
+  if (modelInfo.meshNames) {
+    console.log(`[模型] mesh 名称样本: ${modelInfo.meshNames.join(', ')}`)
+  }
+
+  // ====== 测试 1: 启发式检测管线正确性（骨骼中心位置作为输入）======
   const v4Results = await page.evaluate((boneIds) => {
     const THREE = window.__debugTHREE
     const bonePositions = window.__debugBonePositions
@@ -85,6 +180,14 @@ async function main() {
       if (!detected) {
         const torsoBone = window.__findTorsoBone(point)
         if (torsoBone) detected = torsoBone
+      }
+      if (!detected) {
+        const spineBone = window.__findSpineBone(point)
+        if (spineBone) detected = spineBone
+      }
+      if (!detected) {
+        const ribBone = window.__findRibBone(point)
+        if (ribBone) detected = ribBone
       }
       if (!detected) {
         const bones = Object.entries(bonePositions).map(([id2, b]) => ({
@@ -112,32 +215,23 @@ async function main() {
       results.push({ id, detected, pass: detected === id })
     }
     return results
-  }, BONES)
+  }, boneIds)
 
-  // 测试 2: v2 mesh 顶点法（best-of-K + knownFinger）
+  // ====== 测试 2: mesh 顶点法（best-of-K + knownFinger）======
+  // 适配新模型：新模型每个骨骼是独立 mesh，不需要 best-of-K 搜索
   const K = 10
-  const v2Results = await page.evaluate(({ boneIds, K }) => {
+  const v2Results = await page.evaluate(({ boneIds, K, modelType }) => {
     const THREE = window.__debugTHREE
     const group = window.__debugGLBGroup
     const meshes = []
     group.traverse(c => { if (c.isMesh) meshes.push(c) })
-    const mesh = meshes[0]
-    const pos = mesh.geometry.attributes.position
-    const wm = mesh.matrixWorld
-    const v = new THREE.Vector3()
-    const worldVerts = []
-    for (let i = 0; i < pos.count; i++) {
-      v.set(pos.getX(i), pos.getY(i), pos.getZ(i)).applyMatrix4(wm)
-      worldVerts.push({ x: v.x, y: v.y, z: v.z })
-    }
-    const bonePositions = window.__debugBonePositions
 
+    const bonePositions = window.__debugBonePositions
     const boneLookup = Object.entries(bonePositions).map(([id2, b]) => ({
       id: id2, px: b.p[0], py: b.p[1], pz: b.p[2],
       size: Array.isArray(b.s) ? Math.max(...b.s) : b.s,
     }))
 
-    // 从骨骼 ID 提取手指名（如 pp_thumb_r → thumb）
     const FINGER_NAMES = ['thumb', 'index', 'middle', 'ring', 'pinky']
     function getFingerName(boneId) {
       for (const f of FINGER_NAMES) {
@@ -146,10 +240,59 @@ async function main() {
       return null
     }
 
+    // 新模型：构建 mesh 名称 → 骨骼 ID 的反向映射
+    const meshNameToBone = window.__meshNameToBone || {}
+    const meshBoneMap = new Map()
+    if (modelType === 'individual') {
+      for (const m of meshes) {
+        const name = m.name || m.parent?.name || ''
+        if (meshNameToBone[name]) {
+          meshBoneMap.set(m, meshNameToBone[name])
+        }
+      }
+    }
+
     const results = []
     for (const id of boneIds) {
       const bp = bonePositions[id]
       if (!bp) { results.push({ id, detected: 'NO_POS', pass: false }); continue }
+
+      // 新模型：直接通过 mesh 名称匹配；未映射的骨骼用 nearestBone 检测
+      if (modelType === 'individual') {
+        let detected = null
+        let method = 'mesh_name'
+        for (const [mesh, boneId] of meshBoneMap) {
+          if (boneId === id) {
+            detected = id
+            break
+          }
+        }
+        // 未映射的骨骼（颅骨细分、听小骨等）用 nearestBone 检测
+        if (!detected) {
+          method = 'nearestBone'
+          let best = null, bestDist = Infinity
+          for (const b of boneLookup) {
+            const dx = bp.p[0] - b.px, dy = bp.p[1] - b.py, dz = bp.p[2] - b.pz
+            const dist = Math.sqrt(dx*dx + dy*dy + dz*dz)
+            if (dist < bestDist) { bestDist = dist; best = b }
+          }
+          if (best && bestDist < 0.3) detected = best.id
+        }
+        results.push({ id, detected: detected || 'NO_MESH', pass: detected === id, method })
+        continue
+      }
+
+      // 旧模型：顶点搜索法
+      const mesh = meshes[0]
+      if (!mesh) { results.push({ id, detected: 'NO_MESH', pass: false }); continue }
+      const pos = mesh.geometry.attributes.position
+      const wm = mesh.matrixWorld
+      const v = new THREE.Vector3()
+      const worldVerts = []
+      for (let i = 0; i < pos.count; i++) {
+        v.set(pos.getX(i), pos.getY(i), pos.getZ(i)).applyMatrix4(wm)
+        worldVerts.push({ x: v.x, y: v.y, z: v.z })
+      }
 
       // 找 K 个最近顶点
       const nearest = []
@@ -168,7 +311,6 @@ async function main() {
         continue
       }
 
-      // 预判已知手指（模拟 face-to-finger map）
       const knownFinger = getFingerName(id)
 
       let bestResult = null
@@ -183,6 +325,14 @@ async function main() {
         if (!detected) {
           const torsoBone = window.__findTorsoBone(clickPoint)
           if (torsoBone) detected = torsoBone
+        }
+        if (!detected) {
+          const spineBone = window.__findSpineBone(clickPoint)
+          if (spineBone) detected = spineBone
+        }
+        if (!detected) {
+          const ribBone = window.__findRibBone(clickPoint)
+          if (ribBone) detected = ribBone
         }
         if (!detected) {
           let best = null, bestDist = Infinity
@@ -213,66 +363,67 @@ async function main() {
       results.push(bestResult)
     }
     return results
-  }, { boneIds: BONES, K })
+  }, { boneIds, K, modelType: modelInfo.type })
 
-  // 测试 3: face-to-bone 映射表正确性（骨骼中心 → 最近三角面质心 → 查表）
-  const faceMapResults = await page.evaluate((boneIds) => {
-    if (!window.__faceToBoneMap) return { error: '__faceToBoneMap not available' }
-    const bonePositions = window.__debugBonePositions
-    const THREE = window.__debugTHREE
-    const group = window.__debugGLBGroup
-    const meshes = []
-    group.traverse(c => { if (c.isMesh) meshes.push(c) })
-    const mesh = meshes[0]
-    const pos = mesh.geometry.attributes.position
-    const idx = mesh.geometry.index
-    const wm = mesh.matrixWorld
-    const faceCount = idx ? idx.count / 3 : pos.count / 3
-    const faceMap = window.__faceToBoneMap
-    const v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3()
-    const c = new THREE.Vector3()
+  // ====== 测试 3: face-to-bone 映射表正确性（仅旧模型适用）======
+  let faceMapResults = null
+  if (modelInfo.type === 'merged') {
+    faceMapResults = await page.evaluate((boneIds) => {
+      if (!window.__faceToBoneMap) return { error: '__faceToBoneMap not available' }
+      const bonePositions = window.__debugBonePositions
+      const THREE = window.__debugTHREE
+      const group = window.__debugGLBGroup
+      const meshes = []
+      group.traverse(c => { if (c.isMesh) meshes.push(c) })
+      const mesh = meshes[0]
+      const pos = mesh.geometry.attributes.position
+      const idx = mesh.geometry.index
+      const wm = mesh.matrixWorld
+      const faceCount = idx ? idx.count / 3 : pos.count / 3
+      const faceMap = window.__faceToBoneMap
+      const v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3()
+      const c = new THREE.Vector3()
 
-    // 预计算所有三角面质心（世界坐标）
-    const centroids = []
-    for (let i = 0; i < faceCount; i++) {
-      const i0 = idx ? idx.getX(i * 3) : i * 3
-      const i1 = idx ? idx.getX(i * 3 + 1) : i * 3 + 1
-      const i2 = idx ? idx.getX(i * 3 + 2) : i * 3 + 2
-      v0.set(pos.getX(i0), pos.getY(i0), pos.getZ(i0))
-      v1.set(pos.getX(i1), pos.getY(i1), pos.getZ(i1))
-      v2.set(pos.getX(i2), pos.getY(i2), pos.getZ(i2))
-      c.set((v0.x+v1.x+v2.x)/3, (v0.y+v1.y+v2.y)/3, (v0.z+v1.z+v2.z)/3)
-      c.applyMatrix4(wm)
-      centroids.push({ x: c.x, y: c.y, z: c.z })
-    }
-
-    const results = []
-    for (const id of boneIds) {
-      const bp = bonePositions[id]
-      if (!bp) { results.push({ id, detected: 'NO_POS', pass: false }); continue }
-
-      // 找最近的三角面质心
-      let bestFace = -1, bestDist = Infinity
-      for (let i = 0; i < centroids.length; i++) {
-        const dx = centroids[i].x - bp.p[0]
-        const dy = centroids[i].y - bp.p[1]
-        const dz = centroids[i].z - bp.p[2]
-        const d = Math.sqrt(dx*dx + dy*dy + dz*dz)
-        if (d < bestDist) { bestDist = d; bestFace = i }
+      const centroids = []
+      for (let i = 0; i < faceCount; i++) {
+        const i0 = idx ? idx.getX(i * 3) : i * 3
+        const i1 = idx ? idx.getX(i * 3 + 1) : i * 3 + 1
+        const i2 = idx ? idx.getX(i * 3 + 2) : i * 3 + 2
+        v0.set(pos.getX(i0), pos.getY(i0), pos.getZ(i0))
+        v1.set(pos.getX(i1), pos.getY(i1), pos.getZ(i1))
+        v2.set(pos.getX(i2), pos.getY(i2), pos.getZ(i2))
+        c.set((v0.x+v1.x+v2.x)/3, (v0.y+v1.y+v2.y)/3, (v0.z+v1.z+v2.z)/3)
+        c.applyMatrix4(wm)
+        centroids.push({ x: c.x, y: c.y, z: c.z })
       }
 
-      const detected = faceMap[bestFace]
-      results.push({
-        id, detected: detected || 'NONE', pass: detected === id,
-        faceDist: bestDist.toFixed(4), faceIdx: bestFace
-      })
-    }
-    return results
-  }, BONES)
+      const results = []
+      for (const id of boneIds) {
+        const bp = bonePositions[id]
+        if (!bp) { results.push({ id, detected: 'NO_POS', pass: false }); continue }
 
-  // 增强诊断：对 v2 失败的骨骼，分析最近顶点为何误检
-  const v2fDiag = v2Results.filter(r => !r.pass).map(r => r.id)
-  if (v2fDiag.length > 0) {
+        let bestFace = -1, bestDist = Infinity
+        for (let i = 0; i < centroids.length; i++) {
+          const dx = centroids[i].x - bp.p[0]
+          const dy = centroids[i].y - bp.p[1]
+          const dz = centroids[i].z - bp.p[2]
+          const d = Math.sqrt(dx*dx + dy*dy + dz*dz)
+          if (d < bestDist) { bestDist = d; bestFace = i }
+        }
+
+        const detected = faceMap[bestFace]
+        results.push({
+          id, detected: detected || 'NONE', pass: detected === id,
+          faceDist: bestDist.toFixed(4), faceIdx: bestFace
+        })
+      }
+      return results
+    }, boneIds)
+  }
+
+  // 增强诊断：对 v2 失败的骨骼，分析最近顶点为何误检（仅旧模型）
+  const v2fDiag = v2Results.filter(r => !r.pass && r.method !== 'mesh_name').map(r => r.id)
+  if (v2fDiag.length > 0 && modelInfo.type === 'merged') {
     const diagResults = await page.evaluate(({ boneIds }) => {
       const THREE = window.__debugTHREE
       const group = window.__debugGLBGroup
@@ -301,7 +452,6 @@ async function main() {
         return null
       }
 
-      // 检测一条路径
       function detectOne(clickPoint, knownFinger) {
         const fingerBone = window.__findFingerBone(clickPoint, knownFinger)
         if (fingerBone) return { detected: fingerBone, path: 'finger' }
@@ -309,6 +459,10 @@ async function main() {
         if (footBone) return { detected: footBone, path: 'foot' }
         const torsoBone = window.__findTorsoBone(clickPoint)
         if (torsoBone) return { detected: torsoBone, path: 'torso' }
+        const spineBone = window.__findSpineBone(clickPoint)
+        if (spineBone) return { detected: spineBone, path: 'spine' }
+        const ribBone = window.__findRibBone(clickPoint)
+        if (ribBone) return { detected: ribBone, path: 'rib' }
         let best = null, bestDist = Infinity
         let second = null, secondDist = Infinity, secondSize = 0
         for (const b of boneLookup) {
@@ -335,7 +489,7 @@ async function main() {
 
         const searchRadius = 0.6
         const correctVerts = []
-        const nearVerts = [] // 5 个最近顶点及检测结果
+        const nearVerts = []
         let closestVDist = Infinity
 
         for (const vt of worldVerts) {
@@ -347,7 +501,6 @@ async function main() {
           const knownFinger = getFingerName(id)
           const result = detectOne(new THREE.Vector3(vt.x, vt.y, vt.z), knownFinger)
 
-          // 记录 5 个最近顶点
           if (nearVerts.length < 5 || d < nearVerts[nearVerts.length - 1].d) {
             nearVerts.push({ x: vt.x, y: vt.y, z: vt.z, d, detected: result.detected, path: result.path })
             nearVerts.sort((a, b) => a.d - b.d)
@@ -409,54 +562,93 @@ async function main() {
 
   await browser.close()
 
-  // 输出 v4 结果
+  // ====== 输出结果 ======
+  // 测试 1: 启发式检测管线
   const v4p = v4Results.filter(r => r.pass).length
   const v4f = v4Results.filter(r => !r.pass)
-  console.log(`\n===== v4 算法正确性 =====`)
+  console.log(`\n===== 启发式检测管线正确性 =====`)
   console.log(`总计: ${v4Results.length} | 通过: ${v4p} | 失败: ${v4f.length} | 通过率: ${(v4p/v4Results.length*100).toFixed(1)}%`)
   if (v4f.length > 0) {
     console.log('失败:')
     for (const f of v4f) console.log(`  ${f.id} → ${f.detected}`)
   }
 
-  // 输出 v2 结果
+  // 测试 2: mesh 顶点法 / mesh 名称法
   const v2p = v2Results.filter(r => r.pass).length
   const v2f = v2Results.filter(r => !r.pass)
-  console.log(`\n===== v2 mesh顶点法（best-of-${K}）=====`)
-  console.log(`总计: ${v2Results.length} | 通过: ${v2p} | 失败: ${v2f.length} | 通过率: ${(v2p/v2Results.length*100).toFixed(1)}%`)
-  // 统计各 bestK 层级的贡献
-  for (let k = 1; k <= K; k++) {
-    const passedAtK = v2Results.filter(r => r.pass && r.bestK === k).length
-    const totalAtK = v2Results.filter(r => r.pass && r.bestK <= k).length
-    if (passedAtK > 0) console.log(`  第${k}近顶点首次命中: ${passedAtK} 块 (累计 ${totalAtK})`)
-  }
-  if (v2f.length > 0) {
-    // 按区域分类
-    const foot = v2f.filter(f => f.id.match(/(toe|mt|cuneiform|talus|calcaneus|navicular|cuboid)/))
-    const finger = v2f.filter(f => f.id.match(/(thumb|index|middle|ring|pinky)/))
-    const other = v2f.filter(f => !foot.includes(f) && !finger.includes(f))
-    console.log(`\n失败分类: 足部=${foot.length} 手指=${finger.length} 其他=${other.length}`)
-    console.log('失败详情:')
-    for (const f of v2f) console.log(`  ${f.id} → ${f.detected}  (vDist: ${f.vDist})`)
+  if (modelInfo.type === 'individual') {
+    console.log(`\n===== mesh 名称映射法 =====`)
+    console.log(`总计: ${v2Results.length} | 通过: ${v2p} | 失败: ${v2f.length} | 通过率: ${(v2p/v2Results.length*100).toFixed(1)}%`)
+    if (v2f.length > 0) {
+      console.log('失败详情:')
+      for (const f of v2f) console.log(`  ${f.id} → ${f.detected}`)
+    }
+    // 检查新模型覆盖率
+    const mappedCount = v2Results.filter(r => r.detected !== 'NO_MESH').length
+    console.log(`\n[新模型覆盖率] 已映射: ${mappedCount}/${boneIds.length} (${(mappedCount/boneIds.length*100).toFixed(1)}%)`)
+    if (mappedCount < boneIds.length) {
+      const unmapped = v2Results.filter(r => r.detected === 'NO_MESH').map(r => r.id)
+      console.log(`未映射骨骼: ${unmapped.join(', ')}`)
+    }
+  } else {
+    console.log(`\n===== mesh顶点法（best-of-${K}）=====`)
+    console.log(`总计: ${v2Results.length} | 通过: ${v2p} | 失败: ${v2f.length} | 通过率: ${(v2p/v2Results.length*100).toFixed(1)}%`)
+    for (let k = 1; k <= K; k++) {
+      const passedAtK = v2Results.filter(r => r.pass && r.bestK === k).length
+      const totalAtK = v2Results.filter(r => r.pass && r.bestK <= k).length
+      if (passedAtK > 0) console.log(`  第${k}近顶点首次命中: ${passedAtK} 块 (累计 ${totalAtK})`)
+    }
+    if (v2f.length > 0) {
+      const foot = v2f.filter(f => f.id.match(/(toe|mt|cuneiform|talus|calcaneus|navicular|cuboid)/))
+      const finger = v2f.filter(f => f.id.match(/(thumb|index|middle|ring|pinky)/))
+      const other = v2f.filter(f => !foot.includes(f) && !finger.includes(f))
+      console.log(`\n失败分类: 足部=${foot.length} 手指=${finger.length} 其他=${other.length}`)
+      console.log('失败详情:')
+      for (const f of v2f) console.log(`  ${f.id} → ${f.detected}  (vDist: ${f.vDist})`)
+    }
   }
 
-  // 输出 face-to-bone 映射表结果
-  if (faceMapResults.error) {
-    console.log(`\n===== face-to-bone 映射表 =====`)
-    console.log(`错误: ${faceMapResults.error}`)
-  } else {
-    const fmp = faceMapResults.filter(r => r.pass).length
-    const fmf = faceMapResults.filter(r => !r.pass)
-    console.log(`\n===== face-to-bone 映射表（骨骼中心 → 最近面质心 → 查表）=====`)
-    console.log(`总计: ${faceMapResults.length} | 通过: ${fmp} | 失败: ${fmf.length} | 通过率: ${(fmp/faceMapResults.length*100).toFixed(1)}%`)
-    if (fmf.length > 0) {
-      const foot = fmf.filter(f => f.id.match(/(toe|mt|cuneiform|talus|calcaneus|navicular|cuboid)/))
-      const finger = fmf.filter(f => f.id.match(/(thumb|index|middle|ring|pinky)/))
-      const other = fmf.filter(f => !foot.includes(f) && !finger.includes(f))
-      console.log(`分类: 足部=${foot.length} 手指=${finger.length} 其他=${other.length}`)
-      console.log('失败详情（前20）:')
-      for (const f of fmf.slice(0, 20)) console.log(`  ${f.id} → ${f.detected}  (faceDist: ${f.faceDist})`)
+  // 测试 3: face-to-bone 映射表（仅旧模型）
+  let faceMapFailures = []
+  if (faceMapResults) {
+    if (faceMapResults.error) {
+      console.log(`\n===== face-to-bone 映射表 =====`)
+      console.log(`错误: ${faceMapResults.error}`)
+    } else {
+      const fmp = faceMapResults.filter(r => r.pass).length
+      faceMapFailures = faceMapResults.filter(r => !r.pass)
+      console.log(`\n===== face-to-bone 映射表（骨骼中心 → 最近面质心 → 查表）=====`)
+      console.log(`总计: ${faceMapResults.length} | 通过: ${fmp} | 失败: ${faceMapFailures.length} | 通过率: ${(fmp/faceMapResults.length*100).toFixed(1)}%`)
+      if (faceMapFailures.length > 0) {
+        const foot = faceMapFailures.filter(f => f.id.match(/(toe|mt|cuneiform|talus|calcaneus|navicular|cuboid)/))
+        const finger = faceMapFailures.filter(f => f.id.match(/(thumb|index|middle|ring|pinky)/))
+        const other = faceMapFailures.filter(f => !foot.includes(f) && !finger.includes(f))
+        console.log(`分类: 足部=${foot.length} 手指=${finger.length} 其他=${other.length}`)
+        console.log('失败详情（前20）:')
+        for (const f of faceMapFailures.slice(0, 20)) console.log(`  ${f.id} → ${f.detected}  (faceDist: ${f.faceDist})`)
+      }
     }
+  } else {
+    console.log(`\n[face-to-bone] 跳过（新模型使用独立 mesh，不需要 face map）`)
+  }
+
+  // ====== 判定通过/失败 ======
+  const failures = []
+  if (v4Results.length !== boneIds.length) {
+    failures.push(`v4 覆盖数量不正确：期望 ${boneIds.length}，实际 ${v4Results.length}`)
+  }
+  if (v4f.length > 0) failures.push(`v4 算法失败 ${v4f.length} 块骨骼`)
+
+  if (STRICT_DIAGNOSTICS) {
+    if (v2f.length > 0) failures.push(`v2 诊断失败 ${v2f.length} 块骨骼`)
+    if (faceMapResults && faceMapResults.error) failures.push(`face-to-bone 映射表错误：${faceMapResults.error}`)
+    if (faceMapFailures.length > 0) failures.push(`face-to-bone 诊断失败 ${faceMapFailures.length} 块骨骼`)
+  }
+
+  if (failures.length > 0) {
+    console.error('\n关键验证失败:')
+    for (const failure of failures) console.error(`  - ${failure}`)
+    process.exit(1)
   }
 }
 

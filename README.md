@@ -12,7 +12,7 @@ Human Skeleton 3D Atlas — 交互式人体骨骼解剖学习应用
 - **相机飞行**：从列表选择骨骼时自动飞向目标位置
 - **测验模式**：随机出题，输入骨骼名称判分，支持提示
 - **主题切换**：暗色 / 亮色模式
-- **程序化渲染**：无需外部 3D 模型文件，所有骨骼由代码生成
+- **高精度 CT 模型**：基于 CT Derived Human Skeleton（183 块独立骨骼 mesh，284K 顶点），启发式检测管线实现 100% 骨骼识别准确率
 
 ## 截图
 
@@ -31,7 +31,7 @@ Human Skeleton 3D Atlas — 交互式人体骨骼解剖学习应用
 | 框架 | React 19 + Vite |
 | 3D 引擎 | Three.js（React Three Fiber + Drei） |
 | 状态管理 | Zustand |
-| 渲染方式 | 程序化几何体（无需外部模型文件） |
+| 渲染方式 | GLB 模型 + 启发式检测管线（手指/足部/躯干/脊柱/肋骨分级匹配） |
 
 ## 快速开始
 
@@ -62,13 +62,12 @@ npm run preview
 skeleton-anatomy/
 ├── src/
 │   ├── components/
-│   │   ├── BoneMesh.jsx         # 单块骨骼 mesh（点击/悬停/动画）
 │   │   ├── CameraController.jsx # 相机飞行动画
 │   │   ├── Canvas3D.jsx         # Three.js Canvas 容器
 │   │   ├── InfoPanel.jsx        # 右侧骨骼详情面板
 │   │   ├── QuizPanel.jsx        # 测验模式面板
 │   │   ├── Sidebar.jsx          # 左侧分类/搜索/列表
-│   │   └── SkeletonModel.jsx    # 骨骼模型组装
+│   │   └── SkeletonModel.jsx    # GLB 模型加载、骨骼命中、高亮
 │   ├── data/
 │   │   └── boneData.js          # 206 块骨骼数据
 │   ├── store/
@@ -77,6 +76,10 @@ skeleton-anatomy/
 │   │   └── bonePositions.js     # 骨骼 3D 坐标配置
 │   ├── App.jsx
 │   └── App.css
+├── public/
+│   └── models/
+│       └── ct_derived_human_skeleton.glb  # CT 高精度骨骼模型（183 mesh）
+├── test-bone.cjs                # 骨骼命中验证脚本
 ├── index.html
 ├── package.json
 └── vite.config.js

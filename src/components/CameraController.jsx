@@ -23,6 +23,7 @@ export default function CameraController({ controlsRef }) {
 
   useEffect(() => {
     if (!flyToTarget) return
+    const controls = controlsRef?.current
 
     const posData = bonePositions[flyToTarget]
     if (!posData) {
@@ -42,8 +43,8 @@ export default function CameraController({ controlsRef }) {
     const endPos = targetPos.clone().add(offset)
 
     // 使用当前 OrbitControls target 作为起始看向点
-    const currentTarget = controlsRef?.current?.target
-      ? controlsRef.current.target.clone()
+    const currentTarget = controls?.target
+      ? controls.target.clone()
       : new THREE.Vector3(0, 3, 0)
 
     animRef.current = {
@@ -55,17 +56,7 @@ export default function CameraController({ controlsRef }) {
       progress: 0,
     }
 
-    // 飞行期间禁用 OrbitControls，防止用户操作干扰动画
-    if (controlsRef?.current) {
-      controlsRef.current.enabled = false
-    }
-
-    // 组件卸载时恢复 OrbitControls
-    return () => {
-      if (controlsRef?.current) {
-        controlsRef.current.enabled = true
-      }
-    }
+    return undefined
   }, [flyToTarget, camera, clearFlyTarget, controlsRef])
 
   useFrame((_, delta) => {
@@ -78,10 +69,6 @@ export default function CameraController({ controlsRef }) {
       anim.progress = 1
       anim.active = false
       clearFlyTarget()
-      // 飞行结束，恢复 OrbitControls
-      if (controlsRef?.current) {
-        controlsRef.current.enabled = true
-      }
     }
 
     const t = easeInOutCubic(Math.min(anim.progress, 1))

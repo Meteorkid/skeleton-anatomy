@@ -3,6 +3,7 @@ import Sidebar from './components/Sidebar'
 import InfoPanel from './components/InfoPanel'
 import QuizPanel from './components/QuizPanel'
 import useStore from './store/useStore'
+import { getRandomBoneId } from './data/boneData'
 import './App.css'
 
 export default function App() {
@@ -16,6 +17,10 @@ export default function App() {
   const toggleInfoPanel = useStore((s) => s.toggleInfoPanel)
   const closePanels = useStore((s) => s.closePanels)
 
+  const handleStartQuiz = () => {
+    startQuiz(getRandomBoneId())
+  }
+
   return (
     <div className="app">
       <header className="app-header">
@@ -27,7 +32,7 @@ export default function App() {
         <div className="header-actions">
           <button
             className={`quiz-toggle-btn ${quizMode ? 'active' : ''}`}
-            onClick={quizMode ? undefined : startQuiz}
+            onClick={quizMode ? undefined : handleStartQuiz}
           >
             {quizMode ? '测验中...' : '开始测验'}
           </button>

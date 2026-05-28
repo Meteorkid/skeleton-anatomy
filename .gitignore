@@ -12,6 +12,11 @@ dist
 dist-ssr
 *.local
 
+# Analysis & backup files
+*.bak
+ct_coords.json
+ct_skeleton_nodes.json
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

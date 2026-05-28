@@ -3,7 +3,6 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import useStore from '../store/useStore'
-import { bones } from '../data/boneData'
 import { getBonePositions } from '../utils/bonePositions'
 import { boneLookup } from '../utils/boneColorMap'
 
@@ -12,11 +11,19 @@ const bonePositions = getBonePositions()
 // 手指骨骼段定义 — 每段有独立的 X/Y/Z（与 bonePositions.js 对应）
 // findFingerBone 用 3D 距离做综合判断
 const fingerSegments = {
-  thumb:  { pp: { x: 1.56, y: 1.70, z: 0.26 }, dp: { x: 1.56, y: 1.69, z: 0.36 } },
-  index:  { pp: { x: 1.46, y: 1.76, z: 0.26 }, mp: { x: 1.46, y: 1.70, z: 0.29 }, dp: { x: 1.46, y: 1.665, z: 0.30 } },
-  middle: { pp: { x: 1.44, y: 1.81, z: 0.22 }, mp: { x: 1.44, y: 1.71, z: 0.29 }, dp: { x: 1.44, y: 1.66, z: 0.31 } },
-  ring:   { pp: { x: 1.37, y: 1.79, z: 0.23 }, mp: { x: 1.38, y: 1.70, z: 0.29 }, dp: { x: 1.42, y: 1.675, z: 0.30 } },
-  pinky:  { pp: { x: 1.36, y: 1.77, z: 0.25 }, mp: { x: 1.34, y: 1.74, z: 0.27 }, dp: { x: 1.40, y: 1.68, z: 0.29 } },
+  thumb:  { pp: { x: 1.637, y: 2.174, z: 0.229 }, dp: { x: 1.655, y: 2.047, z: 0.225 } },
+  index:  { pp: { x: 1.546, y: 2.017, z: 0.137 }, mp: { x: 1.570, y: 1.870, z: 0.156 }, dp: { x: 1.586, y: 1.782, z: 0.206 } },
+  middle: { pp: { x: 1.434, y: 2.011, z: 0.136 }, mp: { x: 1.436, y: 1.839, z: 0.164 }, dp: { x: 1.446, y: 1.736, z: 0.228 } },
+  ring:   { pp: { x: 1.340, y: 2.047, z: 0.148 }, mp: { x: 1.337, y: 1.891, z: 0.187 }, dp: { x: 1.351, y: 1.797, z: 0.261 } },
+  pinky:  { pp: { x: 1.240, y: 2.123, z: 0.164 }, mp: { x: 1.213, y: 2.008, z: 0.186 }, dp: { x: 1.204, y: 1.928, z: 0.233 } },
+}
+
+// 手指骨骼 3D 距离计算（Z 权重 0.15，XY 主导）
+function fingerDist(point, seg, sign, zWeight = 0.15) {
+  const dx = point.x - seg.x * sign
+  const dy = point.y - seg.y
+  const dz = (point.z - seg.z) * zWeight
+  return Math.sqrt(dx * dx + dy * dy + dz * dz)
 }
 
 // 根据世界坐标命中点查找手指骨骼（3D 综合距离算法）
@@ -27,8 +34,8 @@ function findFingerBone(worldPoint, knownFinger = null) {
   const sign = hand === 'l' ? 1 : -1
   const absX = Math.abs(worldPoint.x)
 
-  if (absX < 1.28 || absX > 1.65) return null
-  if (worldPoint.y < 1.62 || worldPoint.y > 1.85) return null
+  if (absX < 1.18 || absX > 1.68) return null
+  if (worldPoint.y < 1.70 || worldPoint.y > 2.25) return null
 
   // 对每个手指的每个段计算 3D 距离，Z 权重 0.15（XY 主导，Z 仅作微调）
   const Z_WEIGHT = 0.15
@@ -42,10 +49,7 @@ function findFingerBone(worldPoint, knownFinger = null) {
     let fingerBestDist = Infinity
     let fingerBestSeg = null
     for (const [seg, pos] of Object.entries(segments)) {
-      const dx = worldPoint.x - pos.x * sign
-      const dy = worldPoint.y - pos.y
-      const dz = (worldPoint.z - pos.z) * Z_WEIGHT
-      const dist = Math.sqrt(dx * dx + dy * dy + dz * dz)
+      const dist = fingerDist(worldPoint, pos, sign, Z_WEIGHT)
       if (dist < fingerBestDist) { fingerBestDist = dist; fingerBestSeg = seg }
     }
     if (fingerBestDist < bestDist) {
@@ -58,17 +62,13 @@ function findFingerBone(worldPoint, knownFinger = null) {
 
   // 同 blob 手指：face map 不可靠，用 X/Y 阈值区分
   const isSameBlob = (bestFinger === 'index' || bestFinger === 'middle') ||
-                     (bestFinger === 'ring' || bestFinger === 'pinky') ||
-                     (bestFinger === 'middle' || bestFinger === 'ring')
+                     (bestFinger === 'ring' || bestFinger === 'pinky')
   if (isSameBlob) {
     bestFinger = disambiguateSameBlob(absX, worldPoint.y, worldPoint.z, bestFinger, secondFinger, bestDist, secondDist)
     // 重新计算 bestSeg
     let bestSegDist = Infinity
     for (const [seg, pos] of Object.entries(fingerSegments[bestFinger])) {
-      const dx = worldPoint.x - pos.x * sign
-      const dy = worldPoint.y - pos.y
-      const dz = (worldPoint.z - pos.z) * Z_WEIGHT
-      const dist = Math.sqrt(dx * dx + dy * dy + dz * dz)
+      const dist = fingerDist(worldPoint, pos, sign, Z_WEIGHT)
       if (dist < bestSegDist) { bestSegDist = dist; bestSeg = seg }
     }
   }
@@ -78,10 +78,7 @@ function findFingerBone(worldPoint, knownFinger = null) {
     let knownBestDist = Infinity
     let knownBestSeg = null
     for (const [seg, pos] of Object.entries(fingerSegments[knownFinger])) {
-      const dx = worldPoint.x - pos.x * sign
-      const dy = worldPoint.y - pos.y
-      const dz = (worldPoint.z - pos.z) * Z_WEIGHT
-      const dist = Math.sqrt(dx * dx + dy * dy + dz * dz)
+      const dist = fingerDist(worldPoint, pos, sign, Z_WEIGHT)
       if (dist < knownBestDist) { knownBestDist = dist; knownBestSeg = seg }
     }
     // 同 blob 区域：距离极接近时信任 face map（阈值更宽松）
@@ -200,7 +197,7 @@ function buildFaceToFingerMap(mesh) {
     c.applyMatrix4(wm)
 
     const absX = Math.abs(c.x)
-    if (c.y < 1.60 || c.y > 1.85) { map[i] = null; continue }
+    if (c.y < 1.70 || c.y > 2.25) { map[i] = null; continue }
 
     // Y 自适应：对每个手指找 Y 最近的段，用该段的 X 做距离比较
     let bestFinger = null
@@ -278,6 +275,10 @@ function buildFaceToBoneMap(mesh) {
     if (footBone) { map[i] = footBone; continue }
     const torsoBone = findTorsoBone(c)
     if (torsoBone) { map[i] = torsoBone; continue }
+    const spineBone = findSpineBone(c)
+    if (spineBone) { map[i] = spineBone; continue }
+    const ribBone = findRibBone(c)
+    if (ribBone) { map[i] = ribBone; continue }
     const nearest = findNearestBone(c, 1.2)
     map[i] = nearest ? nearest.id : null
   }
@@ -288,18 +289,18 @@ function buildFaceToBoneMap(mesh) {
 // 足部射线定义（左足镜像，右足 X 为负）
 // 每条射线对应一个趾列：bigtoe(拇指侧), toe2, toe3, toe4, toe5(小指侧)
 const footRays = [
-  { name: 'bigtoe', x: 0.44, mc: 'mt1', toes: ['pp_bigtoe', 'dp_bigtoe'] },
-  { name: 'toe2',   x: 0.37, mc: 'mt2', toes: ['pp_toe2', 'mp_toe2', 'dp_toe2'] },
-  { name: 'toe3',   x: 0.34, mc: 'mt3', toes: ['pp_toe3', 'mp_toe3', 'dp_toe3'] },
+  { name: 'bigtoe', x: 0.15, mc: 'mt1', toes: ['pp_bigtoe', 'dp_bigtoe'] },
+  { name: 'toe2',   x: 0.24, mc: 'mt2', toes: ['pp_toe2', 'mp_toe2', 'dp_toe2'] },
+  { name: 'toe3',   x: 0.28, mc: 'mt3', toes: ['pp_toe3', 'mp_toe3', 'dp_toe3'] },
   { name: 'toe4',   x: 0.31, mc: 'mt4', toes: ['pp_toe4', 'mp_toe4', 'dp_toe4'] },
-  { name: 'toe5',   x: 0.27, mc: 'mt5', toes: ['pp_toe5', 'mp_toe5', 'dp_toe5'] },
+  { name: 'toe5',   x: 0.35, mc: 'mt5', toes: ['pp_toe5', 'mp_toe5', 'dp_toe5'] },
 ]
 
 // 足部趾骨段定义（Y 值用于 PP/MP/DP 分段）
 const footToeSegments = {
-  pp: { yMin: -1.72, yMax: -1.65 },
-  mp: { yMin: -1.76, yMax: -1.70 },
-  dp: { yMin: -1.80, yMax: -1.72 },
+  pp: { yMin: -1.815, yMax: -1.775 },
+  mp: { yMin: -1.820, yMax: -1.800 },
+  dp: { yMin: -1.840, yMax: -1.815 },
 }
 
 // 根据世界坐标命中点查找足部骨骼
@@ -307,81 +308,95 @@ function findFootBone(worldPoint) {
   const absX = Math.abs(worldPoint.x)
   const y = worldPoint.y
   const hand = worldPoint.x > 0 ? 'l' : 'r'
-  const sign = hand === 'l' ? 1 : -1
 
-  // 区域判断：Y < -0.7 且 |X| < 0.5
-  if (y > -0.7 || absX > 0.5) return null
+  // 区域判断：Y < -1.3 且 |X| < 0.5
+  if (y > -1.3 || absX > 0.5) return null
 
   // 按从具体到宽泛的顺序检查，避免区域重叠
 
-  // 趾骨区域（Y < -1.6）— 最具体，优先
-  if (y < -1.6) {
-    let bestRay = null, bestRayDist = Infinity
+  // 趾骨区域（Y < -1.75）— 最具体，优先
+  // 使用 3D 距离匹配，Z 权重 0.3 辅助区分前后位置不同的趾骨
+  if (y < -1.75) {
+    const toeCandidates = []
     for (const ray of footRays) {
-      const d = Math.abs(absX - ray.x)
-      if (d < bestRayDist) { bestRayDist = d; bestRay = ray }
+      for (const seg of Object.keys(footToeSegments)) {
+        const id = `${seg}_${ray.name}_${hand}`
+        if (bonePositions[id]) {
+          const p = bonePositions[id].p
+          const dx = absX - Math.abs(p[0])
+          const dy = y - p[1]
+          const dz = (worldPoint.z - p[2]) * 0.3
+          const d = Math.sqrt(dx * dx + dy * dy + dz * dz)
+          toeCandidates.push({ id, d })
+        }
+      }
     }
-    if (!bestRay || bestRayDist > 0.06) return null
-
-    let bestSeg = null, bestSegDist = Infinity
-    for (const [seg, range] of Object.entries(footToeSegments)) {
-      const midY = (range.yMin + range.yMax) / 2
-      const d = Math.abs(y - midY)
-      if (d < bestSegDist) { bestSegDist = d; bestSeg = seg }
+    toeCandidates.sort((a, b) => a.d - b.d)
+    if (toeCandidates.length > 0 && toeCandidates[0].d < 0.10) {
+      return toeCandidates[0].id
     }
-
-    const toeId = `${bestSeg}_${bestRay.name}_${hand}`
-    if (bonePositions[toeId]) return toeId
-
-    const suffix = `_${bestRay.name}_${hand}`
-    const candidates = Object.keys(bonePositions).filter(k => k.endsWith(suffix) && (k.startsWith('pp_') || k.startsWith('mp_') || k.startsWith('dp_')))
-    let best = null, bestDist2 = Infinity
-    for (const id of candidates) {
-      const p = bonePositions[id].p
-      const d = Math.abs(worldPoint.y - p[1])
-      if (d < bestDist2) { bestDist2 = d; best = id }
-    }
-    return best
+    return null
   }
 
-  // 跟骨（Y ≈ -1.02, 排除趾骨区域）
-  if (y < -1.0 && y > -1.6 && absX > 0.25 && absX < 0.38) return `calcaneus_${hand}`
+  // 跟骨（Y ≈ -1.50, 排除趾骨区域）
+  // calcaneus_l X=0.184, calcaneus_r X=0.151, cuneiform_med_l X=0.164
+  // 用 3D 距离匹配避免误判
+  {
+    const calc = bonePositions[`calcaneus_${hand}`]
+    if (calc && y < -1.45 && y > -1.57) {
+      const dx = absX - Math.abs(calc.p[0])
+      const dy = y - calc.p[1]
+      const dz = (worldPoint.z - calc.p[2]) * 0.3
+      const d = Math.sqrt(dx * dx + dy * dy + dz * dz)
+      if (d < 0.08) return `calcaneus_${hand}`
+    }
+  }
 
-  // 跗骨 + 跖骨区域：跗骨（Y≈-0.82）在前，跖骨（Y≈-0.89）在后
+  // 跗骨 + 跖骨区域：跗骨（Y≈-1.50）在前，跖骨（Y≈-1.68）在后
   // 避免跖骨宽范围吞噬跗骨命中
 
-  // 距骨：高位顶点 Y > -0.70 用宽 X，低位顶点 Y ≤ -0.70 用窄 X 避免吞跗骨
-  if (y > -0.70 && y < -0.64 && absX > 0.30 && absX < 0.42) return `talus_${hand}`
-  if (y >= -0.85 && y <= -0.70 && absX > 0.25 && absX < 0.30) return `talus_${hand}`
+  // 距骨：高位顶点 Y > -1.40 用宽 X，低位顶点 Y ≤ -1.40 用窄 X 避免吞跗骨
+  if (y > -1.40 && y < -1.35 && absX > 0.15 && absX < 0.30) return `talus_${hand}`
 
-  // 跗骨区域（X+Z 距离匹配，Z 权重 0.3 辅助区分深层顶点）
-  if (y >= -0.85 && y < -0.76 && absX > 0.25 && absX < 0.42) {
-    const tarsalBones = [
-      { id: `cuneiform_med_${hand}`, x: 0.38 },
-      { id: `navicular_${hand}`, x: 0.35 },
-      { id: `cuneiform_mid_${hand}`, x: 0.355 },
-      { id: `cuboid_${hand}`, x: 0.36 },
-      { id: `cuneiform_lat_${hand}`, x: 0.33 },
+  // 跗骨区域（3D 距离匹配，Z 权重 0.3 辅助区分深层顶点）
+  // Y 范围 -1.57~-1.45：上界覆盖 face 质心，下界不吞跖骨中心（Y≈-1.68）
+  if (y >= -1.57 && y < -1.45 && absX > 0.15 && absX < 0.30) {
+    const candidates = [
+      `cuneiform_med_${hand}`, `navicular_${hand}`, `cuneiform_mid_${hand}`,
+      `cuboid_${hand}`, `cuneiform_lat_${hand}`,
     ]
     let bestBone = null, bestDist = Infinity
-    for (const b of tarsalBones) {
-      const bp = bonePositions[b.id]
-      const dx = absX - b.x
-      const dz = bp ? (worldPoint.z - bp.p[2]) * 0.3 : 0
-      const d = Math.sqrt(dx * dx + dz * dz)
-      if (d < bestDist) { bestDist = d; bestBone = b.id }
+    for (const id of candidates) {
+      const bp = bonePositions[id]
+      if (!bp) continue
+      const dx = worldPoint.x - bp.p[0]
+      const dy = worldPoint.y - bp.p[1]
+      const dz = (worldPoint.z - bp.p[2]) * 0.3
+      const d = Math.sqrt(dx * dx + dy * dy + dz * dz)
+      if (d < bestDist) { bestDist = d; bestBone = id }
     }
     return bestBone
   }
 
-  // 跖骨区域（上界 ≤ -0.84 含等号，避免边界间隙导致顶点漏到全局匹配）
-  if (y > -0.93 && y <= -0.84) {
-    let bestRay = null, bestRayDist = Infinity
+  // 跖骨区域（上界扩展到 -1.65，与跗骨下界 -1.75 衔接）
+  // 使用 3D 距离匹配，Z 权重 0.3 辅助区分前后位置不同的跖骨
+  if (y > -1.75 && y <= -1.65) {
+    const mcCandidates = []
     for (const ray of footRays) {
-      const d = Math.abs(absX - ray.x)
-      if (d < bestRayDist) { bestRayDist = d; bestRay = ray }
+      const id = `${ray.mc}_${hand}`
+      if (bonePositions[id]) {
+        const p = bonePositions[id].p
+        const dx = worldPoint.x - p[0]
+        const dy = worldPoint.y - p[1]
+        const dz = (worldPoint.z - p[2]) * 0.3
+        const d = Math.sqrt(dx * dx + dy * dy + dz * dz)
+        mcCandidates.push({ id, d })
+      }
     }
-    if (bestRay && bestRayDist < 0.06) return `${bestRay.mc}_${hand}`
+    mcCandidates.sort((a, b) => a.d - b.d)
+    if (mcCandidates.length > 0 && mcCandidates[0].d < 0.10) {
+      return mcCandidates[0].id
+    }
   }
 
   return null
@@ -396,20 +411,125 @@ function findTorsoBone(worldPoint) {
   const y = worldPoint.y
   const z = worldPoint.z
 
-  // 胸骨：前胸壁中线（Y 4.35-5.30 排除 t8 Y≈4.20），Z 显著靠前区别于后方椎骨
+  // 胸骨：前胸壁中线（Y 4.35-5.30 排除 t8 Y≈4.44），Z 显著靠前区别于后方椎骨
   if (absX < 0.12 && y > 4.35 && y < 5.30 && z > 0.20) return 'sternum'
 
-  // 额骨：前颅顶中线，X≈0 区别于颞骨（X≈±0.19, Z≈0.04）
-  if (absX < 0.10 && y > 6.0 && y < 6.3 && z > 0.10) return 'frontal'
+  // 锁骨：前方两侧（Y≈5.14-5.16, |X|≈0.37-0.42, Z≈0.19-0.24）
+  if (y > 5.0 && y < 5.25 && absX > 0.30 && absX < 0.50 && z > 0.10) {
+    const side = worldPoint.x > 0 ? 'l' : 'r'
+    return `clavicle_${side}`
+  }
 
-  // 下颌骨：下颚最低位（Y 5.42-5.50），区别于腭骨（Y 5.52）和舌骨（Y 5.39）
-  if (absX < 0.12 && y > 5.42 && y < 5.50 && z > 0.15) return 'mandible'
+  // 额骨：前颅顶中线，X≈0 区别于颞骨（X≈±0.19, Z≈0.04）
+  if (absX < 0.10 && y > 5.85 && y < 6.15 && z > 0.10) return 'frontal'
+
+  // 下颌骨：下颚最低位（Y 5.55-5.62），区别于腭骨和舌骨
+  // 注意：c1 Y≈5.66, c2 Y≈5.63, c3 Y≈5.53，需要排除
+  if (absX < 0.12 && y > 5.55 && y < 5.62 && z > 0.15) return 'mandible'
 
   return null
 }
 
 // 暴露到 window 用于测试
 if (typeof window !== 'undefined') window.__findTorsoBone = findTorsoBone
+
+// 脊柱 + 肋骨 Y 坐标查找表 — 解决椎骨相邻误检
+// 脊柱骨骼 X≈0，Z≈-0.15（胸骨在 Z>0.2 可区分），Y 坐标间隔足够大
+// 肋骨在 |X|≈0.18-0.39，Y 同样有规律递减
+const SPINE_Y_MAP = [
+  { id: 'coccyx', y: 2.63 },
+  { id: 'sacrum', y: 2.91 },
+  { id: 'l5', y: 3.17 },
+  { id: 'l4', y: 3.31 },
+  { id: 'l3', y: 3.45 },
+  { id: 'l2', y: 3.62 },
+  { id: 'l1', y: 3.79 },
+  { id: 't12', y: 3.95 },
+  { id: 't11', y: 4.09 },
+  { id: 't10', y: 4.22 },
+  { id: 't9', y: 4.32 },
+  { id: 't8', y: 4.44 },
+  { id: 't7', y: 4.56 },
+  { id: 't6', y: 4.67 },
+  { id: 't5', y: 4.80 },
+  { id: 't4', y: 4.91 },
+  { id: 't3', y: 5.03 },
+  { id: 't2', y: 5.12 },
+  { id: 't1', y: 5.20 },
+  { id: 'c7', y: 5.26 },
+  { id: 'c6', y: 5.33 },
+  { id: 'c5', y: 5.40 },
+  { id: 'c4', y: 5.46 },
+  { id: 'c3', y: 5.53 },
+  { id: 'c2_axis', y: 5.63 },
+  { id: 'c1_atlas', y: 5.66 },
+]
+
+function findSpineBone(worldPoint) {
+  const absX = Math.abs(worldPoint.x)
+  const y = worldPoint.y
+
+  // 脊柱区域：X≈0，后方 Z < 0.30（排除胸骨 Z > 0.35）
+  // 仅处理椎骨（c1-l5, sacrum, coccyx），肋骨由全局匹配处理
+  // 椎骨 absX < 0.06，肋骨 absX > 0.18
+  if (absX < 0.10 && y > 2.5 && y < 5.8 && worldPoint.z < 0.30) {
+    let best = null, bestDist = Infinity
+    for (const entry of SPINE_Y_MAP) {
+      const d = Math.abs(y - entry.y)
+      if (d < bestDist) { bestDist = d; best = entry }
+    }
+    if (best && bestDist < 0.12) return best.id
+  }
+
+  return null
+}
+
+// 暴露到 window 用于测试
+if (typeof window !== 'undefined') window.__findSpineBone = findSpineBone
+
+// 肋骨 Y 坐标查找表 — 基于 CT Derived Human Skeleton 模型精确校准
+// 每根肋骨中心的 Y 坐标（从 bonePositions.js 提取）
+const RIB_Y_MAP = [
+  { id: 'rib_l1', y: 5.083 }, { id: 'rib_r1', y: 5.092 },
+  { id: 'rib_l2', y: 4.989 }, { id: 'rib_r2', y: 4.987 },
+  { id: 'rib_l3', y: 4.863 }, { id: 'rib_r3', y: 4.854 },
+  { id: 'rib_l4', y: 4.725 }, { id: 'rib_r4', y: 4.714 },
+  { id: 'rib_l5', y: 4.587 }, { id: 'rib_r5', y: 4.574 },
+  { id: 'rib_l6', y: 4.429 }, { id: 'rib_r6', y: 4.438 },
+  { id: 'rib_l7', y: 4.300 }, { id: 'rib_r7', y: 4.288 },
+  { id: 'rib_l8', y: 4.184 }, { id: 'rib_r8', y: 4.171 },
+  { id: 'rib_l9', y: 4.074 }, { id: 'rib_r9', y: 4.083 },
+  { id: 'rib_l10', y: 3.984 }, { id: 'rib_r10', y: 3.987 },
+  { id: 'rib_l11', y: 3.888 }, { id: 'rib_r11', y: 3.870 },
+  { id: 'rib_l12', y: 3.840 }, { id: 'rib_r12', y: 3.810 },
+]
+
+// 肋骨专用检测 — 用 Y 坐标匹配 + X 范围过滤
+// 解决相邻肋骨 mesh 表面连续导致的 nearestBone 误判
+function findRibBone(worldPoint) {
+  const absX = Math.abs(worldPoint.x)
+  const y = worldPoint.y
+
+  // 肋骨区域：|X| 0.10-0.50，Y 3.6-5.2
+  if (absX < 0.10 || absX > 0.50 || y < 3.6 || y > 5.2) return null
+
+  const side = worldPoint.x > 0 ? 'l' : 'r'
+  let best = null, bestDist = Infinity
+  for (const entry of RIB_Y_MAP) {
+    if (!entry.id.includes(`_${side}`)) continue
+    const d = Math.abs(y - entry.y)
+    if (d < bestDist) { bestDist = d; best = entry }
+  }
+  if (best && bestDist < 0.10) {
+    // 排除肩胛骨：肩胛骨 absX > 0.45，肋骨 absX < 0.40
+    if (absX > 0.45) return null
+    return best.id
+  }
+  return null
+}
+
+// 暴露到 window 用于测试
+if (typeof window !== 'undefined') window.__findRibBone = findRibBone
 
 // 查找最近的骨骼（世界坐标命中点）
 // 距离接近时（<0.04），偏向更小的骨骼（大骨骼的 mesh 往往包裹小骨骼）
@@ -440,7 +560,7 @@ function findNearestBone(worldPoint, maxDist) {
 
 // ======== GLB 骨骼模型（视觉 + 交互） ========
 function GLBSkeleton() {
-  const { scene } = useGLTF('/models/skeletal_system.glb')
+  const { scene } = useGLTF('/models/ct_derived_human_skeleton.glb')
   const theme = useStore((s) => s.theme)
   const selectBone = useStore((s) => s.selectBoneAndFly)
   const setHovered = useStore((s) => s.setHovered)
@@ -514,14 +634,12 @@ function GLBSkeleton() {
           const tolerance = Math.max(boneSize * 2.5, 0.15)
 
           let minDist = Infinity
-          let bestDir = null
 
           for (const dir of dirs) {
             raycaster.set(point, dir)
             const hits = raycaster.intersectObjects(meshes, false)
             if (hits.length > 0 && hits[0].distance < minDist) {
               minDist = hits[0].distance
-              bestDir = dir
             }
           }
 
@@ -529,7 +647,6 @@ function GLBSkeleton() {
           raycaster.far = 5
           // 额外检测: 在骨骼附近的球形区域内检测网格
           // 使用更宽泛的射线
-          let hasHit = false
           for (let attempt = 0; attempt < 20; attempt++) {
             const randomDir = new THREE.Vector3(
               Math.random() * 2 - 1,
@@ -542,7 +659,6 @@ function GLBSkeleton() {
               minDist = hits[0].distance
             }
             if (hits.length > 0 && hits[0].distance < tolerance) {
-              hasHit = true
               break
             }
           }
@@ -578,21 +694,11 @@ function GLBSkeleton() {
     }
   }, [camera])
 
-  // GLB 点击 → face-to-bone 查表 → 启发式管线兜底
+  // GLB 点击 → 启发式管线 → face-to-bone 查表兜底
   const handleClick = useCallback(
     (e) => {
       e.stopPropagation()
 
-      // 优先使用 face-to-bone 映射表（O(1) 查表）
-      if (e.faceIndex != null && window.__faceToBoneMap) {
-        const boneId = window.__faceToBoneMap[e.faceIndex]
-        if (boneId) {
-          selectBone(boneId)
-          return
-        }
-      }
-
-      // 回退到启发式检测管线
       const knownFinger = e.faceIndex != null && window.__faceToFingerMap
         ? window.__faceToFingerMap[e.faceIndex]
         : null
@@ -611,8 +717,26 @@ function GLBSkeleton() {
         selectBone(torsoBone)
         return
       }
+      const spineBone = findSpineBone(e.point)
+      if (spineBone) {
+        selectBone(spineBone)
+        return
+      }
+      const ribBone = findRibBone(e.point)
+      if (ribBone) {
+        selectBone(ribBone)
+        return
+      }
       const nearest = findNearestBone(e.point, 1.2)
-      if (nearest) selectBone(nearest.id)
+      if (nearest) {
+        selectBone(nearest.id)
+        return
+      }
+
+      if (e.faceIndex != null && window.__faceToBoneMap) {
+        const boneId = window.__faceToBoneMap[e.faceIndex]
+        if (boneId) selectBone(boneId)
+      }
     },
     [selectBone]
   )
@@ -642,6 +766,18 @@ function GLBSkeleton() {
         document.body.style.cursor = 'pointer'
         return
       }
+      const spineBone = findSpineBone(e.point)
+      if (spineBone) {
+        setHovered(spineBone)
+        document.body.style.cursor = 'pointer'
+        return
+      }
+      const ribBone = findRibBone(e.point)
+      if (ribBone) {
+        setHovered(ribBone)
+        document.body.style.cursor = 'pointer'
+        return
+      }
       const nearest = findNearestBone(e.point, 0.6)
       if (nearest) {
         setHovered(nearest.id)
@@ -663,8 +799,8 @@ function GLBSkeleton() {
     <primitive
       ref={ref}
       object={cloned}
-      scale={4.64}
-      position={[0, -1.84, 0]}
+      scale={[4.7202, 4.8167, 4.6351]}
+      position={[0.0452, 2.655, 0.1345]}
       onClick={handleClick}
       onPointerMove={handlePointerMove}
       onPointerOut={handlePointerOut}

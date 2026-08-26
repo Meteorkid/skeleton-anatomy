@@ -17,6 +17,8 @@
   <img src="https://img.shields.io/badge/Vite-8-646cff?logo=vite" alt="Vite">
 </p>
 
+> 下载 · 文档 · 更新：<https://www.imagentx.top/zh/products/skeleton-anatomy>
+
 ---
 
 ## 功能特性

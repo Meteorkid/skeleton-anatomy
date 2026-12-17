@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="./LICENSE"><img src="https://img.shields.io/badge/license-AGPL%20v3-blue.svg" alt="License"></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/license-Source--Available%20Non--Commercial-blue.svg" alt="License: Source-Available, Non-Commercial"></a>
   <a href="https://github.com/Meteorkid/skeleton-anatomy/releases"><img src="https://img.shields.io/github/v/release/Meteorkid/skeleton-anatomy?include_prereleases" alt="Release"></a>
   <img src="https://img.shields.io/badge/React-19-61dafb?logo=react" alt="React">
   <img src="https://img.shields.io/badge/Three.js-0.184-049ef4?logo=three.js" alt="Three.js">
@@ -148,7 +148,9 @@ npm run dev
 | `npm run dev` | 启动开发服务器 |
 | `npm run build` | 构建生产版本 |
 | `npm run preview` | 预览构建结果 |
+| `npm run lint` | ESLint 检查 |
 | `npm run test:bone` | 运行骨骼识别验证（需先启动 dev server） |
+| `npm run test:license` | 运行授权客户端单元测试（试用/激活/解绑/离线宽限） |
 
 ### 验证骨骼检测
 
@@ -254,6 +256,32 @@ skeleton-anatomy/
 
 ---
 
+## 试用与授权
+
+- **7 天免费试用**：首次打开自动开始，无需注册，试用期间功能完整开放。
+- **激活码**：试用到期后输入激活码继续使用；一枚激活码最多绑定 3 台设备，
+  可在已绑定设备上解绑后换绑。建议价 ¥6.9（待确认，正式售价与购买入口以
+  [产品页](https://www.imagentx.top/zh/products/skeleton-anatomy)为准）。
+- **到期锁定保留数据**：试用或授权到期只锁定界面，主题、测验成绩等本地
+  学习数据不会被删除，激活后接着用。
+- **离线使用**：凭本机缓存的授权状态可离线使用；已激活授权到期后另有
+  7 天离线宽限，联网后自动重新校验。试用到期不延长。
+
+授权校验走 imagentx.top 的授权服务
+（`POST /api/software-licenses/{trial,activate,refresh,deactivate}`，
+`productId` 为 `skeleton-anatomy`）。服务地址可用构建期环境变量
+`VITE_LICENSE_API_BASE_URL` 配置（见 `.env.example`），客户端不持有任何密钥。
+本地开发调试可设 `VITE_LICENSE_GATE_ENABLED=false` 关闭授权门，正式构建不要关闭。
+授权服务上线前，请勿发布启用了授权门的构建。
+
+---
+
 ## License
 
-[AGPL v3](LICENSE)
+本项目采用**源码可用 — 非商业许可证（Source-Available, Non-Commercial
+License）**，不是开源许可证；具体条款以 [LICENSE](LICENSE) 原文为准。
+
+简要说明（不替代原文）：允许出于个人学习、研究、安全评估或非商业测试目的
+查看源码并在本机运行；禁止任何商业用途，禁止复制、分叉、重新分发或打包进
+其他产品，禁止绕过授权校验与试用限制。商业授权请联系
+meteor@stu.gpnu.edu.cn。

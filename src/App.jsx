@@ -6,7 +6,7 @@ import useStore from './store/useStore'
 import { getRandomBoneId } from './data/boneData'
 import './App.css'
 
-export default function App() {
+export default function App({ license }) {
   const quizMode = useStore((s) => s.quizMode)
   const startQuiz = useStore((s) => s.startQuiz)
   const theme = useStore((s) => s.theme)
@@ -30,6 +30,11 @@ export default function App() {
         <h1>人体骨骼 3D 图谱</h1>
         <span className="app-subtitle">Human Skeleton 3D Atlas · 206 Bones</span>
         <div className="header-actions">
+          {license && (
+            <button className="license-pill" onClick={license.openPanel}>
+              {license.label}
+            </button>
+          )}
           <button
             className={`quiz-toggle-btn ${quizMode ? 'active' : ''}`}
             onClick={quizMode ? undefined : handleStartQuiz}

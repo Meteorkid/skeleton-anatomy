@@ -1,14 +1,15 @@
+import { useEffect } from 'react'
 import Canvas3D from './components/Canvas3D'
 import Sidebar from './components/Sidebar'
 import InfoPanel from './components/InfoPanel'
 import QuizPanel from './components/QuizPanel'
 import useStore from './store/useStore'
-import { getRandomBoneId } from './data/boneData'
 import './App.css'
 
 export default function App({ license }) {
   const quizMode = useStore((s) => s.quizMode)
   const startQuiz = useStore((s) => s.startQuiz)
+  const stopQuiz = useStore((s) => s.stopQuiz)
   const theme = useStore((s) => s.theme)
   const toggleTheme = useStore((s) => s.toggleTheme)
   const sidebarOpen = useStore((s) => s.sidebarOpen)
@@ -16,15 +17,29 @@ export default function App({ license }) {
   const toggleSidebar = useStore((s) => s.toggleSidebar)
   const toggleInfoPanel = useStore((s) => s.toggleInfoPanel)
   const closePanels = useStore((s) => s.closePanels)
+  const resetView = useStore((s) => s.resetView)
+  const selectBone = useStore((s) => s.selectBone)
 
-  const handleStartQuiz = () => {
-    startQuiz(getRandomBoneId())
-  }
+  // 全局快捷键：R 重置视图，Esc 取消选中/关闭面板
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      const tag = e.target?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      if (e.key === 'r' || e.key === 'R') {
+        resetView()
+      } else if (e.key === 'Escape') {
+        closePanels()
+        selectBone(null)
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [resetView, closePanels, selectBone])
 
   return (
     <div className="app">
       <header className="app-header">
-        <button className="mobile-toggle" onClick={toggleSidebar}>
+        <button type="button" className="mobile-toggle" onClick={toggleSidebar} aria-label="切换侧栏">
           {sidebarOpen ? '✕' : '☰'}
         </button>
         <h1>人体骨骼 3D 图谱</h1>
@@ -36,15 +51,22 @@ export default function App({ license }) {
             </button>
           )}
           <button
+            type="button"
             className={`quiz-toggle-btn ${quizMode ? 'active' : ''}`}
-            onClick={quizMode ? undefined : handleStartQuiz}
+            onClick={quizMode ? stopQuiz : () => startQuiz()}
           >
-            {quizMode ? '测验中...' : '开始测验'}
+            {quizMode ? '退出测验' : '开始测验'}
           </button>
-          <button className="theme-toggle" onClick={toggleTheme}>
+          <button
+            type="button"
+            className="theme-toggle"
+            onClick={toggleTheme}
+            title={theme === 'dark' ? '切换为亮色主题' : '切换为暗色主题'}
+            aria-label="切换主题"
+          >
             {theme === 'dark' ? '☀' : '☾'}
           </button>
-          <button className="mobile-toggle" onClick={toggleInfoPanel}>
+          <button type="button" className="mobile-toggle" onClick={toggleInfoPanel} aria-label="切换详情面板">
             {infoPanelOpen ? '✕' : 'ℹ'}
           </button>
         </div>
@@ -53,9 +75,8 @@ export default function App({ license }) {
         <Sidebar />
         <div className="canvas-container">
           <Canvas3D />
-          {quizMode && <QuizPanel />}
         </div>
-        <InfoPanel />
+        {quizMode ? <QuizPanel /> : <InfoPanel />}
       </div>
       <div
         className={`mobile-overlay ${(sidebarOpen || infoPanelOpen) ? 'visible' : ''}`}

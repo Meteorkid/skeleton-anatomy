@@ -1,38 +1,33 @@
-import { Suspense, useRef } from 'react'
+import { Suspense, useRef, useCallback } from 'react'
 import { Canvas } from '@react-three/fiber'
-import { OrbitControls, ContactShadows, Html, useGLTF } from '@react-three/drei'
+import { OrbitControls, ContactShadows, Html, useGLTF, useProgress } from '@react-three/drei'
 import * as THREE from 'three'
 import SkeletonModel from './SkeletonModel'
 import CameraController from './CameraController'
+import ViewportToolbar from './ViewportToolbar'
 import useStore from '../store/useStore'
+import { getBoneById } from '../data/boneData'
+import { DEFAULT_CAMERA } from '../utils/meshBoneMap'
 
-// 预加载 GLB 模型
-useGLTF.preload('/models/ct_derived_human_skeleton.glb')
+// 预加载 Meshopt 压缩 GLB 模型（关闭 Draco CDN 请求，完全离线可用）
+useGLTF.preload('/models/ct_derived_human_skeleton.glb', false, true)
 
-const DARK_BG = '#1a1a2e'
-const LIGHT_BG = '#e8e0d8'
+const DARK_BG = '#161829'
+const LIGHT_BG = '#ebe4dc'
 
 function Loader() {
   const theme = useStore((s) => s.theme)
+  const { progress } = useProgress()
   const textColor = theme === 'dark' ? '#e8dcc8' : '#2a2520'
+  const trackBg = theme === 'dark' ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.12)'
+  const pct = Math.min(100, Math.round(progress || 0))
+
   return (
     <Html center>
-      <div style={{ color: textColor, fontSize: 18, textAlign: 'center' }}>
-        <div style={{ marginBottom: 8 }}>加载骨骼模型中...</div>
-        <div style={{
-          width: 200,
-          height: 4,
-          background: 'rgba(255,255,255,0.2)',
-          borderRadius: 2,
-          overflow: 'hidden',
-        }}>
-          <div style={{
-            width: '60%',
-            height: '100%',
-            background: '#ff6b35',
-            borderRadius: 2,
-            animation: 'pulse 1.5s ease-in-out infinite',
-          }} />
+      <div className="canvas-loader" style={{ color: textColor }}>
+        <div className="canvas-loader-title">加载高精度骨骼模型... {pct}%</div>
+        <div className="canvas-loader-track" style={{ background: trackBg }}>
+          <div className="canvas-loader-bar" style={{ width: `${Math.max(8, pct)}%` }} />
         </div>
       </div>
     </Html>
@@ -42,55 +37,127 @@ function Loader() {
 export default function Canvas3D() {
   const selectBone = useStore((s) => s.selectBone)
   const theme = useStore((s) => s.theme)
+  const quizMode = useStore((s) => s.quizMode)
+  const quizModeType = useStore((s) => s.quizModeType)
+  const quizResult = useStore((s) => s.quizResult)
   const controlsRef = useRef()
+  const wrapperRef = useRef()
+  const tooltipRef = useRef()
+
+  const hideTooltip = quizMode && quizModeType === 'identify' && !quizResult
+
+  // 零重渲染悬停浮标（通过 ref 直接更新定位与文案，保持 60fps 顺滑）
+  const handleHoverPointer = useCallback((boneId, clientX, clientY) => {
+    const el = tooltipRef.current
+    const wrap = wrapperRef.current
+    if (!el || !wrap) return
+    if (!boneId) {
+      el.style.opacity = '0'
+      return
+    }
+    const state = useStore.getState()
+    if (state.quizMode && state.quizModeType === 'identify' && !state.quizResult) {
+      el.style.opacity = '0'
+      return
+    }
+    const bone = getBoneById(boneId)
+    if (!bone) {
+      el.style.opacity = '0'
+      return
+    }
+    const rect = wrap.getBoundingClientRect()
+    const x = Math.min(rect.width - 180, Math.max(12, clientX - rect.left + 14))
+    const y = Math.min(rect.height - 72, Math.max(12, clientY - rect.top - 12))
+    el.style.transform = `translate3d(${x}px, ${y}px, 0)`
+    el.style.opacity = '1'
+    el.firstChild.textContent = bone.nameZh
+    el.lastChild.textContent = bone.nameEn
+  }, [])
+
+  const handlePointerMissed = useCallback(() => {
+    const state = useStore.getState()
+    if (state.quizMode && !state.quizResult) return
+    selectBone(null)
+  }, [selectBone])
 
   return (
-    <Canvas
-      camera={{ position: [0, 2.2, 14], fov: 50 }}
-      style={{ background: theme === 'dark' ? DARK_BG : LIGHT_BG }}
-      onPointerMissed={() => selectBone(null)}
-    >
-      {/* 三点光照 */}
-      <ambientLight intensity={0.4} />
-      <directionalLight position={[5, 8, 5]} intensity={1} color="#fff5e6" castShadow />
-      <directionalLight position={[-5, 3, -5]} intensity={0.3} color="#e6f0ff" />
-      <pointLight position={[0, 10, -5]} intensity={0.3} color="#ffeedd" />
-
-      <Suspense fallback={<Loader />}>
-        <SkeletonModel />
-        <CameraController controlsRef={controlsRef} />
-        <ContactShadows
-          position={[0, -2.1, 0]}
-          opacity={0.4}
-          scale={15}
-          blur={2}
-          far={4}
+    <div ref={wrapperRef} className="canvas-wrapper">
+      <Canvas
+        shadows
+        dpr={[1, 2]}
+        camera={{ position: DEFAULT_CAMERA.position, fov: 46 }}
+        gl={{
+          antialias: true,
+          localClippingEnabled: true,
+          toneMapping: THREE.ACESFilmicToneMapping,
+          toneMappingExposure: theme === 'dark' ? 1.05 : 1.0,
+        }}
+        style={{ background: theme === 'dark' ? DARK_BG : LIGHT_BG }}
+        onPointerMissed={handlePointerMissed}
+      >
+        {/* 医学图谱立体光照：半球环境光 + 主光 + 冷色轮廓光 + 背光 */}
+        <hemisphereLight
+          args={[theme === 'dark' ? '#fff4e0' : '#ffffff', theme === 'dark' ? '#252a45' : '#9c8f80', theme === 'dark' ? 0.55 : 0.72]}
         />
-      </Suspense>
+        <directionalLight
+          position={[5, 9, 6]}
+          intensity={theme === 'dark' ? 1.25 : 1.1}
+          color="#fff4e3"
+          castShadow
+          shadow-mapSize={[1024, 1024]}
+        />
+        <directionalLight position={[-6, 4, -5]} intensity={0.45} color="#c8dcff" />
+        <pointLight position={[0, 8, -6]} intensity={0.35} color="#ffe8cc" />
 
-      <OrbitControls
-        ref={controlsRef}
-        enablePan={true}
-        enableZoom={true}
-        enableRotate={true}
-        minDistance={1.5}
-        maxDistance={25}
-        target={[0, 2.2, 0]}
-        autoRotate={false}
-        rotateSpeed={1.2}
-        zoomSpeed={1.2}
-        panSpeed={0.8}
-        dampingFactor={0.08}
-        mouseButtons={{
-          LEFT: THREE.MOUSE.ROTATE,
-          MIDDLE: THREE.MOUSE.DOLLY,
-          RIGHT: THREE.MOUSE.PAN,
-        }}
-        touches={{
-          ONE: THREE.TOUCH.ROTATE,
-          TWO: THREE.TOUCH.DOLLY_PAN,
-        }}
-      />
-    </Canvas>
+        <Suspense fallback={<Loader />}>
+          <SkeletonModel onHoverPointer={handleHoverPointer} />
+          <CameraController controlsRef={controlsRef} />
+          <ContactShadows
+            position={[0, -1.92, 0]}
+            opacity={theme === 'dark' ? 0.45 : 0.32}
+            scale={12}
+            blur={2.2}
+            far={4.5}
+          />
+        </Suspense>
+
+        <OrbitControls
+          ref={controlsRef}
+          enableDamping
+          enablePan
+          enableZoom
+          enableRotate
+          minDistance={1.0}
+          maxDistance={24}
+          target={DEFAULT_CAMERA.target}
+          rotateSpeed={1.1}
+          zoomSpeed={1.15}
+          panSpeed={0.85}
+          dampingFactor={0.08}
+          mouseButtons={{
+            LEFT: THREE.MOUSE.ROTATE,
+            MIDDLE: THREE.MOUSE.DOLLY,
+            RIGHT: THREE.MOUSE.PAN,
+          }}
+          touches={{
+            ONE: THREE.TOUCH.ROTATE,
+            TWO: THREE.TOUCH.DOLLY_PAN,
+          }}
+        />
+      </Canvas>
+
+      {/* 3D 悬停名称浮标（参考 open-anatomy-3d，测验识名模式自动隐藏） */}
+      <div
+        ref={tooltipRef}
+        className="hover-tooltip"
+        style={{ opacity: 0, display: hideTooltip ? 'none' : undefined }}
+        aria-hidden="true"
+      >
+        <span className="hover-tooltip-zh" />
+        <span className="hover-tooltip-en" />
+      </div>
+
+      <ViewportToolbar />
+    </div>
   )
 }

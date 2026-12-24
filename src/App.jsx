@@ -13,7 +13,8 @@ const MODEL_MODES = [
   { id: 'female', label: '女多系统', title: '女性全系统：含 HRA 女性器官 (CC BY 4.0)' },
 ]
 
-export default function App({ license }) {
+export default function App({ license, locale = 'zh' }) {
+  const isZh = locale !== 'en'
   const modelMode = useStore((s) => s.modelMode)
   const setModelMode = useStore((s) => s.setModelMode)
   const quizMode = useStore((s) => s.quizMode)
@@ -52,8 +53,8 @@ export default function App({ license }) {
         <button type="button" className="mobile-toggle" onClick={toggleSidebar} aria-label="切换侧栏">
           {sidebarOpen ? '✕' : '☰'}
         </button>
-        <h1>人体骨骼 3D 图谱</h1>
-        <span className="app-subtitle">Human Anatomy 3D Atlas</span>
+        <h1>{isZh ? '人体骨骼 3D 图谱' : 'Human Anatomy 3D Atlas'}</h1>
+        {isZh && <span className="app-subtitle">Human Anatomy 3D Atlas</span>}
 
         <div className="model-switcher" role="group" aria-label="切换 3D 模型">
           {MODEL_MODES.map((m) => (
@@ -101,7 +102,7 @@ export default function App({ license }) {
       <div className="app-body">
         <Sidebar />
         <div className="canvas-container">
-          <Canvas3D />
+          <Canvas3D locale={locale} />
         </div>
         {quizMode && !isMultiSystem ? <QuizPanel /> : <InfoPanel />}
       </div>

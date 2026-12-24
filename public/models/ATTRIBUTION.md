@@ -1,6 +1,6 @@
 # 3D 模型资产署名与许可说明（Attribution & Model Licenses）
 
-本仓库源代码采用 **AGPL v3**（见根目录 `LICENSE`）。以下 `public/models/*.glb` 为独立静态 3D 模型资产，**保留其各自上游开源许可，不因本项目代码协议而重新授权**：
+本仓库源代码采用**源码可用 — 非商业许可证（Source-Available, Non-Commercial License）**（见根目录 `LICENSE`）。以下 `public/models/*.glb` 为独立静态 3D 模型资产，**保留其各自上游开源许可，不因本项目代码协议而重新授权**：
 
 ---
 

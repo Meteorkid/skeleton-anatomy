@@ -29,6 +29,7 @@ npm run lint
 npm run build
 npm run preview
 npm run test:unit
+npm run test:license
 TEST_URL=http://localhost:4173 npm run test:bone
 ```
 
@@ -70,7 +71,7 @@ src/
 - `boneData.js`、`bonePositions.js` 的骨骼 ID 必须保持 1:1 一致（206 块 = 180 独立网格 + 26 估算位置）。
 - GLTFLoader 运行时会清洗节点名（空格→`_`、去除`.`），映射表查询必须走 `meshBoneMap.js` 的 `stripMeshSuffix` / `resolveBoneIdFromMeshName`。
 - 压缩或替换 GLB 后，必须跑 `npm run test:bone` 确认 181 个骨骼 mesh + 2 个附属籽骨全部保留且 0 未映射。
-- 修改代码不得混改 `public/models/ATTRIBUTION.md` 中的模型许可声明；代码协议为 AGPL v3，第三方静态模型保留其上游许可（CC BY-SA 2.1 JP / CC BY 4.0）。
+- 修改代码不得混改 `public/models/ATTRIBUTION.md` 中的模型许可声明；代码协议为源码可用·非商业许可证（Source-Available, Non-Commercial License），第三方静态模型保留其上游许可（CC BY-SA 2.1 JP / CC BY 4.0）。
 - `src/utils/gpuStateBatcher.js` 默认阈值 500 网格；当前 128–242 网格直出渲染帧率充足，不要对现有模型强行合并破坏点击拾取。
 
 ## 样式与体验约束

@@ -1,6 +1,6 @@
 import { Suspense, useRef, useCallback } from 'react'
 import { Canvas } from '@react-three/fiber'
-import { OrbitControls, ContactShadows, Html, useGLTF, useProgress } from '@react-three/drei'
+import { OrbitControls, ContactShadows, useGLTF, useProgress } from '@react-three/drei'
 import * as THREE from 'three'
 import SkeletonModel from './SkeletonModel'
 import MultiSystemModel from './MultiSystemModel'
@@ -17,22 +17,27 @@ useGLTF.preload('/models/ct_derived_human_skeleton.glb', false, true)
 const DARK_BG = '#161829'
 const LIGHT_BG = '#ebe4dc'
 
-function Loader() {
+// 渲染在 Canvas 外部同级 DOM 中，避免 Drei <Html> 在 React 19 Suspense 卸载时触发 removeChild 竞态
+function LoadingOverlay({ locale = 'zh' }) {
+  const isZh = locale !== 'en'
   const theme = useStore((s) => s.theme)
-  const { progress } = useProgress()
+  const { active, progress } = useProgress()
+  if (!active) return null
   const textColor = theme === 'dark' ? '#e8dcc8' : '#2a2520'
   const trackBg = theme === 'dark' ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.12)'
   const pct = Math.min(100, Math.round(progress || 0))
 
   return (
-    <Html center>
+    <div className="canvas-loader-overlay" role="status" aria-live="polite">
       <div className="canvas-loader" style={{ color: textColor }}>
-        <div className="canvas-loader-title">加载高精度 3D 模型... {pct}%</div>
+        <div className="canvas-loader-title">
+          {isZh ? `加载高精度 3D 模型... ${pct}%` : `Loading 3D model... ${pct}%`}
+        </div>
         <div className="canvas-loader-track" style={{ background: trackBg }}>
           <div className="canvas-loader-bar" style={{ width: `${Math.max(8, pct)}%` }} />
         </div>
       </div>
-    </Html>
+    </div>
   )
 }
 
@@ -43,6 +48,7 @@ export default function SkeletonViewer({
   className = '',
   showToolbar = true,
   onBoneSelect,
+  locale = 'zh',
 }) {
   const modelMode = useStore((s) => s.modelMode)
   const selectBone = useStore((s) => s.selectBone)
@@ -147,7 +153,7 @@ export default function SkeletonViewer({
         <directionalLight position={[-6, 4, -5]} intensity={0.45} color="#c8dcff" />
         <pointLight position={[0, 8, -6]} intensity={0.35} color="#ffe8cc" />
 
-        <Suspense fallback={<Loader />}>
+        <Suspense fallback={null}>
           {isMultiSystem ? (
             <MultiSystemModel
               key={modelMode}
@@ -209,7 +215,9 @@ export default function SkeletonViewer({
         <span className="hover-tooltip-latin" />
       </div>
 
-      {showToolbar && <ViewportToolbar />}
+      <LoadingOverlay locale={locale} />
+
+      {showToolbar && <ViewportToolbar locale={locale} />}
     </div>
   )
 }

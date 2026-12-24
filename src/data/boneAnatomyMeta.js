@@ -1,0 +1,550 @@
+// 骨骼扩展解剖元数据：TA2 拉丁学名、别名缩写、2–3 级层级分组、双向关节毗邻、骨性标志与临床题库
+// 说明：不伪造未经核验的外部本体数字编号（如 FMA ID），全部术语与连接关系基于标准解剖学教科书。
+
+import { bones } from './boneData.js'
+
+// 3 级解剖层级定义（分类 -> 子分组）
+export const ANATOMY_SUBGROUPS = [
+  // 颅骨 (23)
+  { id: 'neurocranium', category: 'skull', name: '脑颅骨', nameEn: 'Neurocranium' },
+  { id: 'viscerocranium', category: 'skull', name: '面颅骨', nameEn: 'Viscerocranium' },
+  { id: 'hyoid_group', category: 'skull', name: '舌骨', nameEn: 'Hyoid' },
+  // 听小骨 (6)
+  { id: 'ossicles', category: 'ear_ossicles', name: '中耳听小骨', nameEn: 'Auditory Ossicles' },
+  // 脊柱 (26)
+  { id: 'cervical', category: 'vertebrae', name: '颈椎 (C1–C7)', nameEn: 'Cervical Vertebrae' },
+  { id: 'thoracic', category: 'vertebrae', name: '胸椎 (T1–T12)', nameEn: 'Thoracic Vertebrae' },
+  { id: 'lumbar', category: 'vertebrae', name: '腰椎 (L1–L5)', nameEn: 'Lumbar Vertebrae' },
+  { id: 'sacrococcygeal', category: 'vertebrae', name: '骶尾骨', nameEn: 'Sacrum & Coccyx' },
+  // 胸廓 (25)
+  { id: 'sternum_group', category: 'thorax', name: '胸骨', nameEn: 'Sternum' },
+  { id: 'true_ribs', category: 'thorax', name: '真肋 (第1–7对)', nameEn: 'True Ribs' },
+  { id: 'false_ribs', category: 'thorax', name: '假肋 (第8–10对)', nameEn: 'False Ribs' },
+  { id: 'floating_ribs', category: 'thorax', name: '浮肋 (第11–12对)', nameEn: 'Floating Ribs' },
+  // 上肢 (64)
+  { id: 'pectoral_girdle', category: 'upper_limb', name: '上肢带骨', nameEn: 'Pectoral Girdle' },
+  { id: 'arm_forearm', category: 'upper_limb', name: '臂骨与前臂骨', nameEn: 'Arm & Forearm' },
+  { id: 'carpals', category: 'upper_limb', name: '腕骨', nameEn: 'Carpals' },
+  { id: 'metacarpals', category: 'upper_limb', name: '掌骨', nameEn: 'Metacarpals' },
+  { id: 'hand_phalanges', category: 'upper_limb', name: '指骨', nameEn: 'Hand Phalanges' },
+  // 下肢 (62)
+  { id: 'pelvic_girdle', category: 'lower_limb', name: '下肢带骨', nameEn: 'Pelvic Girdle' },
+  { id: 'thigh_leg', category: 'lower_limb', name: '股骨/髌骨/小腿骨', nameEn: 'Thigh & Leg' },
+  { id: 'tarsals', category: 'lower_limb', name: '跗骨', nameEn: 'Tarsals' },
+  { id: 'metatarsals', category: 'lower_limb', name: '跖骨', nameEn: 'Metatarsals' },
+  { id: 'foot_phalanges', category: 'lower_limb', name: '趾骨', nameEn: 'Foot Phalanges' },
+]
+
+const SUBGROUP_BY_ID = new Map(ANATOMY_SUBGROUPS.map((g) => [g.id, g]))
+
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII']
+const FINGER_DIGIT = { thumb: 1, index: 2, middle: 3, ring: 4, pinky: 5 }
+const TOE_DIGIT = { bigtoe: 1, toe2: 2, toe3: 3, toe4: 4, toe5: 5 }
+
+function sideLatin(side) {
+  return side === 'l' ? 'sinister' : 'dexter'
+}
+
+// 解析单块骨骼的基础 TA2 拉丁名、子分组与常用别名
+function deriveBaseMeta(bone) {
+  const { id, category } = bone
+
+  // 颅骨与舌骨
+  const skullMap = {
+    frontal: { latinName: 'Os frontale', subGroup: 'neurocranium', aliases: ['前额骨', 'Forehead'] },
+    parietal: { latinName: 'Os parietale', subGroup: 'neurocranium', aliases: ['顶盖骨'] },
+    temporal: { latinName: 'Os temporale', subGroup: 'neurocranium', aliases: ['太阳穴骨', '翼点'] },
+    occipital: { latinName: 'Os occipitale', subGroup: 'neurocranium', aliases: ['后脑勺骨', '枕骨大孔'] },
+    sphenoid: { latinName: 'Os sphenoidale', subGroup: 'neurocranium', aliases: ['蝶鞍', 'Sella turcica'] },
+    ethmoid: { latinName: 'Os ethmoidale', subGroup: 'neurocranium', aliases: ['筛板', '鸡冠'] },
+    nasal: { latinName: 'Os nasale', subGroup: 'viscerocranium', aliases: ['鼻梁骨'] },
+    lacrimal: { latinName: 'Os lacrimale', subGroup: 'viscerocranium', aliases: ['泪囊窝'] },
+    zygomatic: { latinName: 'Os zygomaticum', subGroup: 'viscerocranium', aliases: ['颊骨', 'Cheekbone'] },
+    maxilla: { latinName: 'Maxilla', subGroup: 'viscerocranium', aliases: ['上颚骨', 'Upper jaw'] },
+    mandible: { latinName: 'Mandibula', subGroup: 'viscerocranium', aliases: ['下巴骨', '下颚骨', 'TMJ', 'Lower jaw'] },
+    palatine: { latinName: 'Os palatinum', subGroup: 'viscerocranium', aliases: ['硬腭'] },
+    vomer: { latinName: 'Vomer', subGroup: 'viscerocranium', aliases: ['鼻中隔'] },
+    inferior_nasal_concha: { latinName: 'Concha nasalis inferior', subGroup: 'viscerocranium', aliases: ['下鼻甲骨'] },
+    hyoid: { latinName: 'Os hyoideum', subGroup: 'hyoid_group', aliases: ['U形骨', '悬浮骨'] },
+  }
+  if (category === 'skull') {
+    const m = id.match(/^(.+)_([lr])$/)
+    const key = m ? m[1] : id
+    const base = skullMap[key]
+    return {
+      latinName: m ? `${base.latinName} (${sideLatin(m[2])})` : base.latinName,
+      subGroup: base.subGroup,
+      aliases: base.aliases,
+    }
+  }
+
+  // 听小骨
+  if (category === 'ear_ossicles') {
+    const [name, side] = id.split('_')
+    const latin = { malleus: 'Malleus', incus: 'Incus', stapes: 'Stapes' }[name]
+    const aliases = { malleus: ['锤骨', 'Hammer'], incus: ['砧骨', 'Anvil'], stapes: ['镫骨', 'Stirrup', '最小骨骼'] }[name]
+    return { latinName: `${latin} (${sideLatin(side)})`, subGroup: 'ossicles', aliases }
+  }
+
+  // 脊柱
+  if (category === 'vertebrae') {
+    if (id === 'c1_atlas') return { latinName: 'Atlas (CI)', subGroup: 'cervical', aliases: ['C1', '寰椎', '第一颈椎'] }
+    if (id === 'c2_axis') return { latinName: 'Axis (CII)', subGroup: 'cervical', aliases: ['C2', '枢椎', '齿突', '第二颈椎'] }
+    if (id === 'c7') return { latinName: 'Vertebra prominens (CVII)', subGroup: 'cervical', aliases: ['C7', '隆椎', '第七颈椎'] }
+    if (id === 'sacrum') return { latinName: 'Os sacrum', subGroup: 'sacrococcygeal', aliases: ['S1–S5', '骶椎'] }
+    if (id === 'coccyx') return { latinName: 'Os coccygis', subGroup: 'sacrococcygeal', aliases: ['Co', '尾巴骨', 'Tailbone'] }
+    const vm = id.match(/^([ctl])(\d+)$/)
+    if (vm) {
+      const n = Number(vm[2])
+      if (vm[1] === 'c') return { latinName: `Vertebra cervicalis ${ROMAN[n]}`, subGroup: 'cervical', aliases: [`C${n}`] }
+      if (vm[1] === 't') return { latinName: `Vertebra thoracica ${ROMAN[n]}`, subGroup: 'thoracic', aliases: [`T${n}`, `Th${n}`] }
+      return { latinName: `Vertebra lumbalis ${ROMAN[n]}`, subGroup: 'lumbar', aliases: [`L${n}`] }
+    }
+  }
+
+  // 胸廓
+  if (category === 'thorax') {
+    if (id === 'sternum') return { latinName: 'Sternum', subGroup: 'sternum_group', aliases: ['胸骨柄', '胸骨体', '剑突', 'Xiphoid', '胸骨角'] }
+    const rm = id.match(/^rib_([lr])(\d+)$/)
+    if (rm) {
+      const n = Number(rm[2])
+      const subGroup = n <= 7 ? 'true_ribs' : n <= 10 ? 'false_ribs' : 'floating_ribs'
+      return {
+        latinName: `Costa ${ROMAN[n]} (${sideLatin(rm[1])})`,
+        subGroup,
+        aliases: [`Rib ${n}`, `第${n}肋`],
+      }
+    }
+  }
+
+  // 上肢
+  if (category === 'upper_limb') {
+    const m = id.match(/^(.+)_([lr])$/)
+    const key = m[1]
+    const side = m[2]
+    const upperMap = {
+      clavicle: ['Clavicula', 'pectoral_girdle', ['锁骨', 'Collarbone']],
+      scapula: ['Scapula', 'pectoral_girdle', ['肩胛', '肩峰', 'Shoulder blade']],
+      humerus: ['Humerus', 'arm_forearm', ['上臂骨', '肱骨']],
+      radius: ['Radius', 'arm_forearm', ['前臂外侧骨', '拇指侧']],
+      ulna: ['Ulna', 'arm_forearm', ['前臂内侧骨', '鹰嘴', '小指侧']],
+      scaphoid: ['Os scaphoideum', 'carpals', ['手舟骨', '鼻烟窝']],
+      lunate: ['Os lunatum', 'carpals', ['月骨', '月牙骨']],
+      triquetrum: ['Os triquetrum', 'carpals', ['三角骨']],
+      pisiform: ['Os pisiforme', 'carpals', ['豌豆骨']],
+      trapezium: ['Os trapezium', 'carpals', ['大多角骨']],
+      trapezoid: ['Os trapezoideum', 'carpals', ['小多角骨']],
+      capitate: ['Os capitatum', 'carpals', ['头状骨', '最大腕骨']],
+      hamate: ['Os hamatum', 'carpals', ['钩骨', '钩突']],
+    }
+    if (upperMap[key]) {
+      const [lat, subGroup, aliases] = upperMap[key]
+      return { latinName: `${lat} (${sideLatin(side)})`, subGroup, aliases }
+    }
+    const mcm = key.match(/^mc([1-5])$/)
+    if (mcm) {
+      const n = Number(mcm[1])
+      return { latinName: `Os metacarpi ${ROMAN[n]} (${sideLatin(side)})`, subGroup: 'metacarpals', aliases: [`MC${n}`, `第${n}掌骨`] }
+    }
+    const phm = key.match(/^(pp|mp|dp)_([a-z]+)$/)
+    if (phm) {
+      const segLat = { pp: 'Phalanx proximalis', mp: 'Phalanx media', dp: 'Phalanx distalis' }[phm[1]]
+      const digit = FINGER_DIGIT[phm[2]]
+      return { latinName: `${segLat} ${ROMAN[digit]} manus (${sideLatin(side)})`, subGroup: 'hand_phalanges', aliases: [`${phm[1].toUpperCase()}${digit}`] }
+    }
+  }
+
+  // 下肢
+  const lm = id.match(/^(.+)_([lr])$/)
+  const lKey = lm[1]
+  const lSide = lm[2]
+  const lowerMap = {
+    hip: ['Os coxae', 'pelvic_girdle', ['髋骨', '髂骨', '坐骨', '耻骨', '骨盆', 'Pelvis']],
+    femur: ['Femur', 'thigh_leg', ['大腿骨', '最长骨骼']],
+    patella: ['Patella', 'thigh_leg', ['膝盖骨', 'Kneecap', '最大籽骨']],
+    tibia: ['Tibia', 'thigh_leg', ['小腿内侧骨', 'Shinbone']],
+    fibula: ['Fibula', 'thigh_leg', ['小腿外侧骨', 'Calf bone']],
+    talus: ['Talus', 'tarsals', ['距骨', '踝骨']],
+    calcaneus: ['Calcaneus', 'tarsals', ['脚后跟骨', 'Heel bone', '最大跗骨']],
+    navicular: ['Os naviculare', 'tarsals', ['足舟骨']],
+    cuboid: ['Os cuboideum', 'tarsals', ['骰骨']],
+    cuneiform_med: ['Os cuneiforme mediale', 'tarsals', ['内侧楔骨', '第1楔骨']],
+    cuneiform_mid: ['Os cuneiforme intermedium', 'tarsals', ['中间楔骨', '第2楔骨']],
+    cuneiform_lat: ['Os cuneiforme laterale', 'tarsals', ['外侧楔骨', '第3楔骨']],
+  }
+  if (lowerMap[lKey]) {
+    const [lat, subGroup, aliases] = lowerMap[lKey]
+    return { latinName: `${lat} (${sideLatin(lSide)})`, subGroup, aliases }
+  }
+  const mtm = lKey.match(/^mt([1-5])$/)
+  if (mtm) {
+    const n = Number(mtm[1])
+    return { latinName: `Os metatarsi ${ROMAN[n]} (${sideLatin(lSide)})`, subGroup: 'metatarsals', aliases: [`MT${n}`, `第${n}跖骨`] }
+  }
+  const tpm = lKey.match(/^(pp|mp|dp)_([a-z0-9]+)$/)
+  if (tpm) {
+    const segLat = { pp: 'Phalanx proximalis', mp: 'Phalanx media', dp: 'Phalanx distalis' }[tpm[1]]
+    const digit = TOE_DIGIT[tpm[2]]
+    return { latinName: `${segLat} ${ROMAN[digit]} pedis (${sideLatin(lSide)})`, subGroup: 'foot_phalanges', aliases: [`${tpm[1].toUpperCase()}${digit}`] }
+  }
+
+  return { latinName: bone.nameEn, subGroup: category, aliases: [] }
+}
+
+// 主要骨骼标志与临床要点（clinicalQuestion 隐藏骨名，直接驱动临床病例测验）
+const CLINICAL_AND_LANDMARKS = {
+  frontal: {
+    landmarks: ['额结节', '眉弓', '眶上切迹', '额窦'],
+    clinicalNote: '眶上切迹/孔有眶上神经与血管通过；额窦炎常表现为前额痛。',
+    clinicalQuestion: '内部含有与鼻腔相通的副鼻窦，且眉弓上方有神经血管穿行切迹的单块颅前骨是？',
+  },
+  parietal_l: {
+    landmarks: ['顶结节', '矢状缝', '冠状缝', '人字缝'],
+    clinicalNote: '两顶骨间借矢状缝连接，内面有脑膜中动脉沟。',
+  },
+  temporal_l: {
+    landmarks: ['外耳门', '乳突', '茎突', '颧弓', '岩部'],
+    clinicalNote: '翼点处骨质最薄，内邻脑膜中动脉前支，外伤易致硬膜外血肿。',
+    clinicalQuestion: '翼点所在侧颅骨内面贴邻脑膜中动脉前支，外伤骨折易引起硬膜外血肿，该骨是？',
+  },
+  occipital: {
+    landmarks: ['枕外隆凸', '枕骨大孔', '枕髁', '舌下神经管'],
+    clinicalNote: '枕骨大孔连接颅腔与椎管，颅内压增高可致小脑扁桃体疝。',
+    clinicalQuestion: '构成颅后窝底部、中央有大孔允许延髓与脊髓相延续的颅骨是？',
+  },
+  sphenoid: {
+    landmarks: ['蝶鞍/垂体窝', '视神经管', '眶上裂', '圆孔/卵圆孔/棘孔'],
+    clinicalNote: '蝶鞍容纳垂体，垂体瘤向上压迫视交叉可引起双颞侧偏盲。',
+    clinicalQuestion: '位于颅底中央形似蝴蝶，其鞍状凹陷容纳垂体的骨头是？',
+  },
+  ethmoid: {
+    landmarks: ['筛板', '鸡冠', '垂直板', '筛窦'],
+    clinicalNote: '前颅窝骨折伤及筛板可导致脑脊液鼻漏与嗅觉减退。',
+    clinicalQuestion: '前颅窝骨折后若出现脑脊液鼻漏与嗅觉丧失，最常受损的颅骨结构所属骨是？',
+  },
+  mandible: {
+    landmarks: ['下颌角', '颏孔', '冠突', '下颌髁突'],
+    clinicalNote: '颞下颌关节脱位常见于大张口或打哈欠时下颌髁突向前滑出关节窝。',
+    clinicalQuestion: '颅骨中唯一能做开闭、前伸和侧方运动的骨头，过度张口易发生向前脱位，该骨是？',
+  },
+  hyoid: {
+    landmarks: ['舌骨体', '大角', '小角'],
+    clinicalNote: '位于颈前部 C3 水平，不与任何其他骨直接成关节，为多种吞咽肌附着点。',
+    clinicalQuestion: '人体中唯一不与其他骨骼形成关节、悬浮于颈部前上方的 U 形骨是？',
+  },
+  stapes_l: {
+    landmarks: ['镫骨头', '前脚/后脚', '底板'],
+    clinicalNote: '耳硬化症可使底板固定于前庭窗，导致传导性耳聋。',
+    clinicalQuestion: '人体体积最小、呈马镫状并将声波振动传入前庭窗的听小骨是？',
+  },
+  c1_atlas: {
+    landmarks: ['前弓/后弓', '侧块', '横突孔', '椎动脉沟'],
+    clinicalNote: '无椎体和棘突，受垂直暴力易发生 Jefferson 爆裂骨折。',
+    clinicalQuestion: '没有椎体和棘突、呈环形支撑颅骨并允许点头运动的颈椎是？',
+  },
+  c2_axis: {
+    landmarks: ['齿突（Dens）', '上关节面', '粗大棘突'],
+    clinicalNote: '齿突骨折可导致寰枢关节不稳并危及上位颈髓。',
+    clinicalQuestion: '椎体上方伸出齿突、与上一节椎骨构成枢轴以实现转头运动的是？',
+  },
+  c7: {
+    landmarks: ['最长棘突（不分叉）', '横突孔'],
+    clinicalNote: '棘突在体表最易触及，临床常用作计数椎骨节段的骨性标志。',
+    clinicalQuestion: '棘突最长且在低头时颈根部最易摸到、常作椎骨计数标志的颈椎是？',
+  },
+  l4: {
+    landmarks: ['粗厚椎体', '宽短棘突', '横突'],
+    clinicalNote: '两侧髂嵴最高点连线（Tuffier 线）通常穿过 L4 棘突或 L4–L5 间隙，用于腰穿定位。',
+    clinicalQuestion: '临床腰椎穿刺常取两侧髂嵴最高点连线作为定位标志，该线通常通过哪一节腰椎水平？',
+  },
+  l5: {
+    landmarks: ['楔形椎体', '粗大横突', '椎弓峡部'],
+    clinicalNote: 'L5 椎弓峡部裂可导致腰椎滑脱，L4–L5 / L5–S1 为椎间盘突出高发节段。',
+    clinicalQuestion: '承受上半身最大负荷、且与骶骨交界处最易发生滑脱与椎间盘突出的是？',
+  },
+  sacrum: {
+    landmarks: ['骶岬', '骶前孔/骶后孔', '耳状面', '骶管裂孔'],
+    clinicalNote: '骶管裂孔（骶角之间）是硬膜外骶管麻醉的进针标志。',
+    clinicalQuestion: '由 5 块椎骨融合呈三角形，下端裂孔用于骶管麻醉进针的骨骼是？',
+  },
+  sternum: {
+    landmarks: ['颈静脉切迹', '胸骨角（Louis 角）', '剑突'],
+    clinicalNote: '胸骨角平对第 2 肋软骨，是计数肋骨的关键标志；心肺复苏按压位于胸骨中下段。',
+    clinicalQuestion: '其标志性骨角平对第 2 肋软骨用于计数肋骨，且是心肺复苏胸外按压部位的骨是？',
+  },
+  rib_l1: {
+    landmarks: ['前斜角肌结节', '锁骨下动脉沟', '锁骨下静脉沟'],
+    clinicalNote: '位于胸廓入口深处受锁骨保护，若发生骨折常提示高能量创伤并需警惕血管神经损伤。',
+    clinicalQuestion: '最短、最宽且弯曲度最大，上面有锁骨下血管压迹的真肋是？',
+  },
+  clavicle_l: {
+    landmarks: ['胸骨端', '肩峰端', '圆锥结节'],
+    clinicalNote: '人体最易骨折的长骨之一，中 1/3 交界处最薄弱，常因侧肩摔倒发生。',
+    clinicalQuestion: '呈 S 形皮下可触及、中 1/3 处是人体最常见骨折部位之一的长骨是？',
+  },
+  scapula_l: {
+    landmarks: ['肩峰', '喙突', '肩胛冈', '关节盂'],
+    clinicalNote: '前锯肌瘫痪（胸长神经损伤）可出现典型的「翼状肩胛」。',
+    clinicalQuestion: '胸长神经损伤致前锯肌无力时会出现“翼状”隆起畸形的三角形扁骨是？',
+  },
+  humerus_l: {
+    landmarks: ['肱骨头', '外科颈', '三角肌粗隆', '桡神经沟', '内上髁'],
+    clinicalNote: '外科颈骨折易伤腋神经，中段骨折易伤桡神经（垂腕），内上髁后方走尺神经。',
+    clinicalQuestion: '中段骨折易损伤紧贴其后方浅沟穿行的神经而导致“垂腕”畸形的长骨是？',
+  },
+  radius_l: {
+    landmarks: ['桡骨头', '桡骨粗隆', '茎突'],
+    clinicalNote: '跌倒手掌撑地常导致远端伸直型骨折（Colles 骨折），典型呈“银叉样”畸形。',
+    clinicalQuestion: '老年跌倒手掌撑地最易发生远端 Colles 骨折（餐叉样畸形）的前臂外侧骨是？',
+  },
+  ulna_l: {
+    landmarks: ['鹰嘴', '滑车切迹', '冠突', '尺骨茎突'],
+    clinicalNote: '鹰嘴构成肘部骨性后突；单纯尺骨中上段骨折合并桡骨头脱位称孟氏骨折（Monteggia）。',
+    clinicalQuestion: '位于前臂内侧、近端有勾状鹰嘴构成肘关节主体的长骨是？',
+  },
+  scaphoid_l: {
+    landmarks: ['舟骨结节', '腰部'],
+    clinicalNote: '最常骨折的腕骨；跌倒手掌撑地致鼻烟窝压痛，因血供从远端进入，近端易缺血性坏死。',
+    clinicalQuestion: '跌倒手掌撑地后出现解剖学鼻烟窝压痛，最易骨折且近端易发生缺血性坏死的腕骨是？',
+  },
+  lunate_l: {
+    landmarks: ['月牙形近侧关节面'],
+    clinicalNote: '腕骨中最常发生脱位者；前脱位易压迫腕管内的正中神经。',
+    clinicalQuestion: '腕骨中最容易向前脱位并可能压迫腕管内正中神经的新月形腕骨是？',
+  },
+  hip_l: {
+    landmarks: ['髂前上棘 (ASIS)', '髂嵴', '坐骨结节', '耻骨联合', '髋臼'],
+    clinicalNote: '由髂骨、坐骨、耻骨融合而成；耻骨支骨折需警惕膀胱或尿道损伤。',
+    clinicalQuestion: '由三块骨在髋臼处融合而成、拥有髂前上棘与坐骨结节等体表标志的带骨是？',
+  },
+  femur_l: {
+    landmarks: ['股骨头', '股骨颈', '大转子', '小转子', '粗线', '股骨髁'],
+    clinicalNote: '老年骨质疏松患者易发生股骨颈骨折，因旋股内/外侧动脉受损可致股骨头坏死。',
+    clinicalQuestion: '人体最长最强壮的长骨，老年骨折后因血供中断易引发头部缺血坏死的是？',
+  },
+  patella_l: {
+    landmarks: ['髌骨底', '髌骨尖', '关节面'],
+    clinicalNote: '人体最大的籽骨，提高股四头肌力臂；外伤或力线异常可向外侧脱位。',
+    clinicalQuestion: '包埋在股四头肌腱内、人体最大且能保护膝关节前方的三角形籽骨是？',
+  },
+  tibia_l: {
+    landmarks: ['胫骨平台', '胫骨粗隆', '前缘', '内踝'],
+    clinicalNote: '前内侧仅覆皮肤缺少肌肉保护，是开放性骨折好发部位。',
+    clinicalQuestion: '位于小腿内侧主要承担体重，前缘皮下可直接摸到且易发生开放性骨折的骨是？',
+  },
+  fibula_l: {
+    landmarks: ['腓骨头', '腓骨颈', '外踝'],
+    clinicalNote: '腓骨颈骨折易损伤腓总神经，引起足下垂和“跨阈步态”。',
+    clinicalQuestion: '小腿外侧不直接承重，其颈部骨折易伤及神经导致“足下垂”的细长骨是？',
+  },
+  talus_l: {
+    landmarks: ['距骨滑车', '距骨颈', '距骨头'],
+    clinicalNote: '无肌肉附着，严重距骨颈骨折易发生缺血性坏死。',
+    clinicalQuestion: '衔接小腿骨构成踝关节、表面无肌肉附着且颈部骨折易缺血坏死的跗骨是？',
+  },
+  calcaneus_l: {
+    landmarks: ['跟骨结节', '载距突'],
+    clinicalNote: '高处坠落足跟着地最易致跟骨压缩骨折，常伴腰椎压缩骨折。',
+    clinicalQuestion: '高处坠落足跟着地最易发生压缩骨折、人体足部最大的跗骨是？',
+  },
+  mt5_l: {
+    landmarks: ['第5跖骨粗隆（茎突）'],
+    clinicalNote: '基底部远端干骺交界处易发生 Jones 骨折，血供较差、愈合慢。',
+    clinicalQuestion: '位于足外侧缘、基底部粗隆处常因足内翻发生撕脱或 Jones 骨折的长骨是？',
+  },
+}
+
+// 构造原始双向关节连接表（随后自动对称化）
+const RAW_ARTICULATIONS = {
+  // 颅骨关键连接
+  frontal: ['parietal_l', 'parietal_r', 'sphenoid', 'ethmoid', 'nasal_l', 'nasal_r', 'zygomatic_l', 'zygomatic_r', 'lacrimal_l', 'lacrimal_r', 'maxilla_l', 'maxilla_r'],
+  parietal_l: ['parietal_r', 'temporal_l', 'occipital', 'sphenoid'],
+  parietal_r: ['temporal_r', 'occipital', 'sphenoid'],
+  temporal_l: ['occipital', 'sphenoid', 'zygomatic_l', 'mandible'],
+  temporal_r: ['occipital', 'sphenoid', 'zygomatic_r', 'mandible'],
+  occipital: ['sphenoid', 'c1_atlas'],
+  sphenoid: ['ethmoid', 'vomer', 'palatine_l', 'palatine_r', 'zygomatic_l', 'zygomatic_r'],
+  ethmoid: ['vomer', 'nasal_l', 'nasal_r', 'lacrimal_l', 'lacrimal_r', 'maxilla_l', 'maxilla_r', 'inferior_nasal_concha_l', 'inferior_nasal_concha_r'],
+  maxilla_l: ['maxilla_r', 'nasal_l', 'lacrimal_l', 'zygomatic_l', 'palatine_l', 'vomer', 'inferior_nasal_concha_l'],
+  maxilla_r: ['nasal_r', 'lacrimal_r', 'zygomatic_r', 'palatine_r', 'vomer', 'inferior_nasal_concha_r'],
+  palatine_l: ['palatine_r', 'vomer', 'inferior_nasal_concha_l'],
+  palatine_r: ['vomer', 'inferior_nasal_concha_r'],
+  malleus_l: ['incus_l'],
+  incus_l: ['stapes_l'],
+  malleus_r: ['incus_r'],
+  incus_r: ['stapes_r'],
+  // 脊柱序列
+  c1_atlas: ['c2_axis'],
+  c2_axis: ['c3'],
+  c3: ['c4'], c4: ['c5'], c5: ['c6'], c6: ['c7'], c7: ['t1'],
+  t1: ['t2', 'rib_l1', 'rib_r1'],
+  t2: ['t3', 'rib_l2', 'rib_r2'],
+  t3: ['t4', 'rib_l3', 'rib_r3'],
+  t4: ['t5', 'rib_l4', 'rib_r4'],
+  t5: ['t6', 'rib_l5', 'rib_r5'],
+  t6: ['t7', 'rib_l6', 'rib_r6'],
+  t7: ['t8', 'rib_l7', 'rib_r7'],
+  t8: ['t9', 'rib_l8', 'rib_r8'],
+  t9: ['t10', 'rib_l9', 'rib_r9'],
+  t10: ['t11', 'rib_l10', 'rib_r10'],
+  t11: ['t12', 'rib_l11', 'rib_r11'],
+  t12: ['l1', 'rib_l12', 'rib_r12'],
+  l1: ['l2'], l2: ['l3'], l3: ['l4'], l4: ['l5'], l5: ['sacrum'],
+  sacrum: ['coccyx', 'hip_l', 'hip_r'],
+  // 胸廓（真肋 1–7 借肋软骨连胸骨）
+  sternum: [
+    'clavicle_l', 'clavicle_r',
+    'rib_l1', 'rib_l2', 'rib_l3', 'rib_l4', 'rib_l5', 'rib_l6', 'rib_l7',
+    'rib_r1', 'rib_r2', 'rib_r3', 'rib_r4', 'rib_r5', 'rib_r6', 'rib_r7',
+  ],
+}
+
+// 补齐左右上肢与下肢的镜像关节链
+for (const side of ['l', 'r']) {
+  Object.assign(RAW_ARTICULATIONS, {
+    [`clavicle_${side}`]: [`scapula_${side}`],
+    [`scapula_${side}`]: [`humerus_${side}`],
+    [`humerus_${side}`]: [`radius_${side}`, `ulna_${side}`],
+    [`radius_${side}`]: [`ulna_${side}`, `scaphoid_${side}`, `lunate_${side}`],
+    [`scaphoid_${side}`]: [`lunate_${side}`, `trapezium_${side}`, `trapezoid_${side}`, `capitate_${side}`],
+    [`lunate_${side}`]: [`triquetrum_${side}`, `capitate_${side}`, `hamate_${side}`],
+    [`triquetrum_${side}`]: [`pisiform_${side}`, `hamate_${side}`],
+    [`trapezium_${side}`]: [`trapezoid_${side}`, `mc1_${side}`, `mc2_${side}`],
+    [`trapezoid_${side}`]: [`capitate_${side}`, `mc2_${side}`],
+    [`capitate_${side}`]: [`hamate_${side}`, `mc2_${side}`, `mc3_${side}`, `mc4_${side}`],
+    [`hamate_${side}`]: [`mc4_${side}`, `mc5_${side}`],
+    [`mc1_${side}`]: [`pp_thumb_${side}`],
+    [`pp_thumb_${side}`]: [`dp_thumb_${side}`],
+    [`mc2_${side}`]: [`pp_index_${side}`],
+    [`pp_index_${side}`]: [`mp_index_${side}`],
+    [`mp_index_${side}`]: [`dp_index_${side}`],
+    [`mc3_${side}`]: [`pp_middle_${side}`],
+    [`pp_middle_${side}`]: [`mp_middle_${side}`],
+    [`mp_middle_${side}`]: [`dp_middle_${side}`],
+    [`mc4_${side}`]: [`pp_ring_${side}`],
+    [`pp_ring_${side}`]: [`mp_ring_${side}`],
+    [`mp_ring_${side}`]: [`dp_ring_${side}`],
+    [`mc5_${side}`]: [`pp_pinky_${side}`],
+    [`pp_pinky_${side}`]: [`mp_pinky_${side}`],
+    [`mp_pinky_${side}`]: [`dp_pinky_${side}`],
+    // 下肢
+    [`hip_${side}`]: [`femur_${side}`],
+    [`femur_${side}`]: [`patella_${side}`, `tibia_${side}`],
+    [`tibia_${side}`]: [`fibula_${side}`, `talus_${side}`],
+    [`fibula_${side}`]: [`talus_${side}`],
+    [`talus_${side}`]: [`calcaneus_${side}`, `navicular_${side}`],
+    [`calcaneus_${side}`]: [`cuboid_${side}`],
+    [`navicular_${side}`]: [`cuboid_${side}`, `cuneiform_med_${side}`, `cuneiform_mid_${side}`, `cuneiform_lat_${side}`],
+    [`cuboid_${side}`]: [`cuneiform_lat_${side}`, `mt4_${side}`, `mt5_${side}`],
+    [`cuneiform_med_${side}`]: [`cuneiform_mid_${side}`, `mt1_${side}`, `mt2_${side}`],
+    [`cuneiform_mid_${side}`]: [`cuneiform_lat_${side}`, `mt2_${side}`],
+    [`cuneiform_lat_${side}`]: [`mt3_${side}`, `mt4_${side}`],
+    [`mt1_${side}`]: [`pp_bigtoe_${side}`],
+    [`pp_bigtoe_${side}`]: [`dp_bigtoe_${side}`],
+    [`mt2_${side}`]: [`pp_toe2_${side}`],
+    [`pp_toe2_${side}`]: [`mp_toe2_${side}`],
+    [`mp_toe2_${side}`]: [`dp_toe2_${side}`],
+    [`mt3_${side}`]: [`pp_toe3_${side}`],
+    [`pp_toe3_${side}`]: [`mp_toe3_${side}`],
+    [`mp_toe3_${side}`]: [`dp_toe3_${side}`],
+    [`mt4_${side}`]: [`pp_toe4_${side}`],
+    [`pp_toe4_${side}`]: [`mp_toe4_${side}`],
+    [`mp_toe4_${side}`]: [`dp_toe4_${side}`],
+    [`mt5_${side}`]: [`pp_toe5_${side}`],
+    [`pp_toe5_${side}`]: [`mp_toe5_${side}`],
+    [`mp_toe5_${side}`]: [`dp_toe5_${side}`],
+  })
+}
+
+const VALID_IDS = new Set(bones.map((b) => b.id))
+
+// 自动对称化关节邻接表
+const articulationSets = new Map()
+for (const b of bones) articulationSets.set(b.id, new Set())
+for (const [src, targets] of Object.entries(RAW_ARTICULATIONS)) {
+  if (!VALID_IDS.has(src)) continue
+  for (const dst of targets) {
+    if (!VALID_IDS.has(dst) || src === dst) continue
+    articulationSets.get(src).add(dst)
+    articulationSets.get(dst).add(src)
+  }
+}
+
+// 为全部 206 块骨骼构建完整元数据索引（右侧骨骼自动复用左侧的标志与临床要点）
+export const BONE_META_MAP = Object.fromEntries(
+  bones.map((bone) => {
+    const base = deriveBaseMeta(bone)
+    const mirrorId = bone.id.endsWith('_r')
+      ? `${bone.id.slice(0, -2)}_l`
+      : bone.id.startsWith('rib_r')
+        ? `rib_l${bone.id.slice(5)}`
+        : null
+    const extra = CLINICAL_AND_LANDMARKS[bone.id] || (mirrorId ? CLINICAL_AND_LANDMARKS[mirrorId] : null) || {}
+    return [
+      bone.id,
+      {
+        latinName: base.latinName,
+        subGroup: base.subGroup,
+        subGroupName: SUBGROUP_BY_ID.get(base.subGroup)?.name || '',
+        aliases: base.aliases,
+        articulations: [...articulationSets.get(bone.id)],
+        landmarks: extra.landmarks || [],
+        clinicalNote: extra.clinicalNote || '',
+        clinicalQuestion: CLINICAL_AND_LANDMARKS[bone.id]?.clinicalQuestion || '',
+      },
+    ]
+  })
+)
+
+export function getBoneMeta(boneId) {
+  return BONE_META_MAP[boneId] || null
+}
+
+export function getArticulatingBoneIds(boneId) {
+  return BONE_META_MAP[boneId]?.articulations || []
+}
+
+// 支持中文名、英文名、拉丁名、别名/缩写与 ID 的综合检索
+export function matchesBoneQuery(bone, rawQuery) {
+  const q = (rawQuery || '').toLowerCase().trim()
+  if (!q) return true
+  const meta = BONE_META_MAP[bone.id]
+  if (
+    bone.nameZh.toLowerCase().includes(q) ||
+    bone.nameEn.toLowerCase().includes(q) ||
+    bone.id.toLowerCase().includes(q)
+  ) {
+    return true
+  }
+  if (!meta) return false
+  if (meta.latinName.toLowerCase().includes(q)) return true
+  return meta.aliases.some((alias) => alias.toLowerCase().includes(q))
+}
+
+// 构建 3 级解剖层级树（分类 -> 子分组 -> 骨骼数组）
+export function buildAnatomyTree(boneList, categories) {
+  return categories
+    .map((cat) => {
+      const catBones = boneList.filter((b) => b.category === cat.id)
+      if (!catBones.length) return null
+      const subGroups = ANATOMY_SUBGROUPS
+        .filter((sg) => sg.category === cat.id)
+        .map((sg) => ({
+          ...sg,
+          bones: catBones.filter((b) => BONE_META_MAP[b.id]?.subGroup === sg.id),
+        }))
+        .filter((sg) => sg.bones.length > 0)
+      return { ...cat, total: catBones.length, subGroups }
+    })
+    .filter(Boolean)
+}
+
+// 关系测验题库（至少有 1 块相邻关节骨的骨骼）
+export const RELATION_QUIZ_BONE_IDS = bones
+  .filter((b) => (BONE_META_MAP[b.id]?.articulations?.length || 0) >= 1)
+  .map((b) => b.id)
+
+// 临床病例测验题库（含无剧透题干的高价值临床骨骼）
+export const CLINICAL_QUIZ_BONE_IDS = Object.entries(CLINICAL_AND_LANDMARKS)
+  .filter(([, entry]) => Boolean(entry.clinicalQuestion))
+  .map(([id]) => id)

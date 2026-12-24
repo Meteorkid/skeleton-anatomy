@@ -207,10 +207,18 @@ async function main() {
   })
   if (quizBlocksCanvas) failures.push('桌面端测验面板遮挡了 3D 画布区域')
 
-  await page.getByRole('button', { name: '听名寻骨' }).click()
+  await page.getByRole('button', { name: '寻骨', exact: true }).click()
   await page.waitForTimeout(200)
   const findTarget = await page.locator('.quiz-find-name').textContent()
-  if (!findTarget) failures.push('听名寻骨模式未显示目标骨骼名称')
+  if (!findTarget) failures.push('寻骨模式未显示目标骨骼名称')
+
+  await page.getByRole('button', { name: '关系', exact: true }).click()
+  await page.waitForTimeout(200)
+  if (!(await page.locator('.quiz-relation-target').isVisible())) failures.push('关系测验题干未显示')
+
+  await page.getByRole('button', { name: '临床', exact: true }).click()
+  await page.waitForTimeout(200)
+  if (!(await page.locator('.quiz-clinical-stem').isVisible())) failures.push('临床病例测验题干未显示')
 
   // 验证三轴剖面裁剪与重置
   await page.getByRole('button', { name: '退出测验' }).click()
@@ -228,17 +236,32 @@ async function main() {
   if (hasClipping === 0) failures.push('开启剖面裁剪后 mesh 材质未应用 clippingPlanes')
   await page.getByRole('button', { name: /重置/ }).click()
   await page.waitForTimeout(200)
-  const clipReset = await page.locator('.toolbar-clip-slider').count()
-  if (clipReset !== 0) failures.push('重置后剖面滑块未关闭')
+  if ((await page.locator('.toolbar-clip-slider').count()) !== 0) {
+    failures.push('重置后剖面滑块未关闭')
+  }
+
+  // 验证 3 级解剖层级树、TA2 拉丁学名、关节联动与无重叠陈列视图
+  await page.getByRole('button', { name: '层级', exact: true }).click()
+  await page.waitForTimeout(150)
+  if ((await page.locator('.tree-subgroup-header').count()) < 5) {
+    failures.push('侧栏 3 级解剖层级树未正确渲染')
+  }
+  await page.getByRole('button', { name: '列表', exact: true }).click()
+
+  await page.locator('.bone-list-item').filter({ hasText: '左肱骨' }).click()
+  await page.waitForTimeout(250)
+  const infoText = await page.locator('.info-panel').textContent()
+  if (!infoText.includes('Humerus (sinister)')) failures.push('InfoPanel 未显示 TA2 拉丁学名')
+  if (!infoText.includes('相邻关节骨')) failures.push('InfoPanel 未显示相邻关节骨列表')
+
+  await page.getByRole('button', { name: '陈列', exact: true }).click()
+  await page.waitForTimeout(350)
+  await page.getByRole('button', { name: '陈列', exact: true }).click()
 
   // 验证测验错题本持久化与清空
-  await page.getByRole('button', { name: '开始测验' }).click()
-  await page.waitForTimeout(200)
   await page.evaluate(() => {
-    // 通过 UI 选错并验证错题本条幅出现
     localStorage.setItem('quizWrongList', JSON.stringify(['femur_l']))
   })
-  await page.getByRole('button', { name: '退出测验' }).click()
   await page.reload({ waitUntil: 'networkidle' })
   await page.waitForFunction(() => window.__debugGLBGroup && window.__meshRecordsCount === 183, { timeout: 25000 })
   await page.getByRole('button', { name: '开始测验' }).click()
@@ -249,6 +272,37 @@ async function main() {
   await page.waitForTimeout(150)
   if ((await page.locator('.quiz-wrong-bar').count()) !== 0) failures.push('清空错题本失败')
   await page.getByRole('button', { name: '退出测验' }).click()
+
+  // 验证精细242（BP3D 真实 23 颅骨分块 + 23 椎间盘 + 16 肋软骨 + FMA ID）
+  await page.getByRole('button', { name: '精细242', exact: true }).click()
+  await page.waitForFunction(() => window.__bp3dReport && window.__bp3dReport.total === 242, { timeout: 30000 })
+  const bp3dReport = await page.evaluate(() => window.__bp3dReport)
+  console.log('\n===== 5. BP3D 精细242 模型验证 =====')
+  console.log(`总计: ${bp3dReport.total} | 骨骼: ${bp3dReport.bones} | 软骨/椎间盘: ${bp3dReport.cartilage} | 籽骨: ${bp3dReport.sesamoids} | 未映射: ${bp3dReport.unmapped.length}`)
+  if (bp3dReport.unmapped.length > 0) failures.push(`BP3D 存在未映射 mesh: ${bp3dReport.unmapped.join(', ')}`)
+  if (bp3dReport.bones !== 201 || bp3dReport.cartilage !== 39) {
+    failures.push(`BP3D 结构数异常: bones=${bp3dReport.bones}, cartilage=${bp3dReport.cartilage}`)
+  }
+  await page.locator('.bone-list-item').filter({ hasText: '枕骨' }).click()
+  await page.waitForTimeout(250)
+  const occText = await page.locator('.info-panel').textContent()
+  if (!occText.includes('FMA') || !occText.includes('独立 3D 网格')) {
+    failures.push('精细242 模式下枕骨未显示真实独立网格与 FMA ID')
+  }
+
+  // 验证男/女多系统模型（CC BY 4.0）
+  await page.getByRole('button', { name: '男多系统', exact: true }).click()
+  await page.waitForFunction(() => window.__multiSystemReport && window.__multiSystemReport.sex === 'male', { timeout: 35000 })
+  const maleReport = await page.evaluate(() => window.__multiSystemReport)
+  console.log('\n===== 6. 多系统男女双模型验证 =====')
+  console.log(`男性网格: ${maleReport.meshCount}`, maleReport.systems)
+  if (maleReport.meshCount < 120) failures.push(`男性多系统网格数过少: ${maleReport.meshCount}`)
+
+  await page.getByRole('button', { name: '女多系统', exact: true }).click()
+  await page.waitForFunction(() => window.__multiSystemReport && window.__multiSystemReport.sex === 'female', { timeout: 35000 })
+  const femaleReport = await page.evaluate(() => window.__multiSystemReport)
+  console.log(`女性网格: ${femaleReport.meshCount}`, femaleReport.systems)
+  if (femaleReport.meshCount < 125) failures.push(`女性多系统网格数过少: ${femaleReport.meshCount}`)
 
   console.log(`UI 交互检查完成 | console/page 错误数: ${consoleErrors.length}`)
   if (consoleErrors.length > 0) {

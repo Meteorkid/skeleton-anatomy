@@ -1,0 +1,256 @@
+import { useMemo, useRef, useEffect, useCallback } from 'react'
+import { useGLTF } from '@react-three/drei'
+import * as THREE from 'three'
+import useStore from '../store/useStore'
+import { ANATOMY_SYSTEMS, getMultiSystemLabel } from '../data/multiSystemCatalog'
+
+const SYSTEM_IDS = new Set(ANATOMY_SYSTEMS.map((s) => s.id))
+const COLOR_BLACK = new THREE.Color('#000000')
+const COLOR_EMISSIVE_SELECT = new THREE.Color('#ff6b35')
+const COLOR_EMISSIVE_HOVER = new THREE.Color('#ffa866')
+
+const CLIP_BOUNDS = {
+  x: { min: -1.9, max: 1.9 },
+  y: { min: -1.95, max: 6.5 },
+  z: { min: -0.9, max: 0.9 },
+}
+const clipPlaneObj = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0)
+const ACTIVE_CLIP_PLANES = [clipPlaneObj]
+
+function detectSystemFromAncestors(node) {
+  let cur = node
+  while (cur) {
+    const clean = (cur.name || '').toLowerCase()
+    if (SYSTEM_IDS.has(clean)) return clean
+    cur = cur.parent
+  }
+  return 'organs'
+}
+
+// 规范化加载后的男/女多系统模型至与 CT/BP3D 骨骼相同的世界坐标框架（身高约 8.2，脚底贴近 -1.9）
+function normalizeMultiModel(cloned) {
+  cloned.scale.set(1, 1, 1)
+  cloned.position.set(0, 0, 0)
+  cloned.updateMatrixWorld(true)
+  const box = new THREE.Box3().setFromObject(cloned)
+  const size = new THREE.Vector3()
+  const center = new THREE.Vector3()
+  box.getSize(size)
+  box.getCenter(center)
+
+  const targetHeight = 8.25
+  const scale = size.y > 0 ? targetHeight / size.y : 1
+  cloned.scale.setScalar(scale)
+  cloned.position.set(-center.x * scale, -box.min.y * scale - 1.9, -center.z * scale)
+  cloned.updateMatrixWorld(true)
+}
+
+function initMultiRecords(cloned) {
+  normalizeMultiModel(cloned)
+  const records = []
+  const catalogParts = []
+
+  cloned.traverse((child) => {
+    if (!child.isMesh) return
+    const key = (child.name || child.parent?.name || 'structure').trim()
+    const system = detectSystemFromAncestors(child)
+    const info = getMultiSystemLabel(key, system)
+
+    if (!child.userData.__clonedMultiMat) {
+      const mat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(info.defaultColor),
+        roughness: info.system === 'skin' ? 0.68 : info.system === 'skeleton' ? 0.56 : 0.48,
+        metalness: info.system === 'vessels' ? 0.08 : 0.04,
+      })
+      mat.emissive.copy(COLOR_BLACK)
+      mat.emissiveIntensity = 0
+      mat.customProgramCacheKey = () => 'multi-cutaway-tint-v1'
+      mat.onBeforeCompile = (shader) => {
+        shader.fragmentShader = shader.fragmentShader.replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+           if (!gl_FrontFacing) {
+             diffuseColor.rgb *= vec3(0.55, 0.48, 0.44);
+           }`
+        )
+      }
+      child.material = mat
+      child.userData.__clonedMultiMat = true
+      child.userData.__multiInfo = info
+    }
+    child.castShadow = system !== 'skin'
+    child.receiveShadow = system !== 'skin'
+
+    records.push({
+      mesh: child,
+      material: child.material,
+      info: child.userData.__multiInfo,
+    })
+    catalogParts.push(child.userData.__multiInfo)
+  })
+
+  return { records, catalogParts }
+}
+
+function applyMultiMaterials(records, state) {
+  const { systemStates, selectedKey, hoveredKey, clipPlane } = state
+  const clipActive = clipPlane && clipPlane.axis !== 'none'
+  if (clipActive) {
+    const range = CLIP_BOUNDS[clipPlane.axis]
+    const coord = range.min + (range.max - range.min) * clipPlane.position
+    const sign = clipPlane.invert ? 1 : -1
+    if (clipPlane.axis === 'x') clipPlaneObj.normal.set(sign, 0, 0)
+    else if (clipPlane.axis === 'y') clipPlaneObj.normal.set(0, sign, 0)
+    else clipPlaneObj.normal.set(0, 0, sign)
+    clipPlaneObj.constant = -sign * coord
+  }
+
+  for (const rec of records) {
+    const { mesh, material, info } = rec
+    const sysCfg = systemStates[info.system] || { visible: true, opacity: 1 }
+    const isSelected = selectedKey === info.key
+    const isHovered = hoveredKey === info.key && !isSelected
+
+    mesh.visible = Boolean(sysCfg.visible || isSelected)
+    if (!mesh.visible) continue
+
+    const opacity = isSelected ? Math.max(sysCfg.opacity, 0.92) : sysCfg.opacity
+    const isTransparent = opacity < 0.99
+    const targetPlanes = clipActive ? ACTIVE_CLIP_PLANES : null
+    const targetSide = clipActive ? THREE.DoubleSide : THREE.FrontSide
+
+    let needsUpdate = false
+    if (material.transparent !== isTransparent) {
+      material.transparent = isTransparent
+      needsUpdate = true
+    }
+    material.opacity = opacity
+    material.depthWrite = !isTransparent || info.system !== 'skin'
+
+    if (material.clippingPlanes !== targetPlanes) {
+      material.clippingPlanes = targetPlanes
+      material.clipShadows = Boolean(clipActive)
+      needsUpdate = true
+    }
+    if (material.side !== targetSide) {
+      material.side = targetSide
+      needsUpdate = true
+    }
+
+    if (isSelected) {
+      material.emissive.copy(COLOR_EMISSIVE_SELECT)
+      material.emissiveIntensity = 0.42
+    } else if (isHovered) {
+      material.emissive.copy(COLOR_EMISSIVE_HOVER)
+      material.emissiveIntensity = 0.25
+    } else {
+      material.emissive.copy(COLOR_BLACK)
+      material.emissiveIntensity = 0
+    }
+
+    if (needsUpdate) material.needsUpdate = true
+  }
+}
+
+export default function MultiSystemModel({ sex = 'male', onHoverPointer }) {
+  const path = sex === 'female' ? '/models/anatomy-female.glb' : '/models/anatomy-male.glb'
+  const { scene } = useGLTF(path, false, true)
+  const systemStates = useStore((s) => s.systemStates)
+  const selectedMultiPart = useStore((s) => s.selectedMultiPart)
+  const selectMultiPart = useStore((s) => s.selectMultiPart)
+  const setMultiParts = useStore((s) => s.setMultiParts)
+  const clipPlane = useStore((s) => s.clipPlane)
+
+  const recordsRef = useRef([])
+  const hoveredKeyRef = useRef(null)
+  const groupRef = useRef()
+
+  const cloned = useMemo(() => scene.clone(true), [scene])
+
+  useEffect(() => {
+    const { records, catalogParts } = initMultiRecords(cloned)
+    recordsRef.current = records
+    setMultiParts(catalogParts)
+
+    window.__multiSystemReport = {
+      sex,
+      meshCount: records.length,
+      systems: catalogParts.reduce((acc, p) => {
+        acc[p.system] = (acc[p.system] || 0) + 1
+        return acc
+      }, {}),
+    }
+    return () => {
+      document.body.style.cursor = 'default'
+    }
+  }, [cloned, sex, setMultiParts])
+
+  useEffect(() => {
+    applyMultiMaterials(recordsRef.current, {
+      systemStates,
+      selectedKey: selectedMultiPart?.key || null,
+      hoveredKey: hoveredKeyRef.current,
+      clipPlane,
+    })
+  }, [cloned, systemStates, selectedMultiPart, clipPlane])
+
+  const handleClick = useCallback(
+    (e) => {
+      if (!e.object?.visible) return
+      const info = e.object.userData?.__multiInfo
+      if (!info) return
+      e.stopPropagation()
+      selectMultiPart(info)
+    },
+    [selectMultiPart]
+  )
+
+  const handlePointerMove = useCallback(
+    (e) => {
+      if (!e.object?.visible) return
+      const info = e.object.userData?.__multiInfo
+      if (!info) return
+      e.stopPropagation()
+      if (hoveredKeyRef.current !== info.key) {
+        hoveredKeyRef.current = info.key
+        document.body.style.cursor = 'pointer'
+        applyMultiMaterials(recordsRef.current, {
+          systemStates: useStore.getState().systemStates,
+          selectedKey: useStore.getState().selectedMultiPart?.key || null,
+          hoveredKey: info.key,
+          clipPlane: useStore.getState().clipPlane,
+        })
+      }
+      if (onHoverPointer) {
+        onHoverPointer(null, e.clientX, e.clientY, {
+          nameZh: info.nameZh,
+          nameEn: info.nameEn,
+          latinName: info.systemName,
+        })
+      }
+    },
+    [onHoverPointer]
+  )
+
+  const handlePointerOut = useCallback(() => {
+    hoveredKeyRef.current = null
+    document.body.style.cursor = 'default'
+    applyMultiMaterials(recordsRef.current, {
+      systemStates: useStore.getState().systemStates,
+      selectedKey: useStore.getState().selectedMultiPart?.key || null,
+      hoveredKey: null,
+      clipPlane: useStore.getState().clipPlane,
+    })
+    if (onHoverPointer) onHoverPointer(null, 0, 0, null)
+  }, [onHoverPointer])
+
+  return (
+    <primitive
+      ref={groupRef}
+      object={cloned}
+      onClick={handleClick}
+      onPointerMove={handlePointerMove}
+      onPointerOut={handlePointerOut}
+    />
+  )
+}

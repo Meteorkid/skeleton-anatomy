@@ -6,7 +6,16 @@ import QuizPanel from './components/QuizPanel'
 import useStore from './store/useStore'
 import './App.css'
 
+const MODEL_MODES = [
+  { id: 'ct', label: 'CT骨骼', title: 'CT 高精度骨骼 (183 mesh / 3.25 MiB)' },
+  { id: 'bp3d', label: '精细242', title: 'BodyParts3D 242 独立结构：23 颅骨分块 + 23 椎间盘 + 16 肋软骨 (1.6 MiB, CC BY-SA 2.1 JP)' },
+  { id: 'male', label: '男多系统', title: '男性全系统：皮肤/骨骼/肌肉/器官/血管/神经 (CC BY 4.0)' },
+  { id: 'female', label: '女多系统', title: '女性全系统：含 HRA 女性器官 (CC BY 4.0)' },
+]
+
 export default function App({ license }) {
+  const modelMode = useStore((s) => s.modelMode)
+  const setModelMode = useStore((s) => s.setModelMode)
   const quizMode = useStore((s) => s.quizMode)
   const startQuiz = useStore((s) => s.startQuiz)
   const stopQuiz = useStore((s) => s.stopQuiz)
@@ -20,7 +29,8 @@ export default function App({ license }) {
   const resetView = useStore((s) => s.resetView)
   const selectBone = useStore((s) => s.selectBone)
 
-  // 全局快捷键：R 重置视图，Esc 取消选中/关闭面板
+  const isMultiSystem = modelMode === 'male' || modelMode === 'female'
+
   useEffect(() => {
     const onKeyDown = (e) => {
       const tag = e.target?.tagName
@@ -43,7 +53,22 @@ export default function App({ license }) {
           {sidebarOpen ? '✕' : '☰'}
         </button>
         <h1>人体骨骼 3D 图谱</h1>
-        <span className="app-subtitle">Human Skeleton 3D Atlas · 206 Bones</span>
+        <span className="app-subtitle">Human Anatomy 3D Atlas</span>
+
+        <div className="model-switcher" role="group" aria-label="切换 3D 模型">
+          {MODEL_MODES.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              className={`model-switch-btn ${modelMode === m.id ? 'active' : ''}`}
+              onClick={() => setModelMode(m.id)}
+              title={m.title}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+
         <div className="header-actions">
           {license && (
             <button className="license-pill" onClick={license.openPanel}>
@@ -54,6 +79,8 @@ export default function App({ license }) {
             type="button"
             className={`quiz-toggle-btn ${quizMode ? 'active' : ''}`}
             onClick={quizMode ? stopQuiz : () => startQuiz()}
+            disabled={isMultiSystem}
+            title={isMultiSystem ? '骨骼测验仅在 CT骨骼 / 精细242 模式下可用' : undefined}
           >
             {quizMode ? '退出测验' : '开始测验'}
           </button>
@@ -76,7 +103,7 @@ export default function App({ license }) {
         <div className="canvas-container">
           <Canvas3D />
         </div>
-        {quizMode ? <QuizPanel /> : <InfoPanel />}
+        {quizMode && !isMultiSystem ? <QuizPanel /> : <InfoPanel />}
       </div>
       <div
         className={`mobile-overlay ${(sidebarOpen || infoPanelOpen) ? 'visible' : ''}`}

@@ -5,7 +5,10 @@
 ## 项目概况
 
 - Vite 8 + React 19 + React Three Fiber 9 + Zustand 5 的人体骨骼 3D 图谱应用。
-- 3D 模型来自 `public/models/ct_derived_human_skeleton.glb`（183 个独立骨骼 mesh，Meshopt `--level high` 压缩至 3.25 MiB，`useGLTF(path, false, true)` 离线解码）。
+- 四套按需懒加载、全部本地 `MeshoptDecoder` 离线解码的 GLB 模型（详见 `public/models/ATTRIBUTION.md`）：
+  - `ct_derived_human_skeleton.glb`（默认，183 mesh，3.25 MiB）
+  - `bp3d_skeleton_242.glb`（精细 242 结构：23 块独立颅骨 + 23 椎间盘 + 16 肋软骨 + 真实 FMA ID，1.6 MiB，**CC BY-SA 2.1 JP**）
+  - `anatomy-male.glb`（128 多系统结构，7.3 MiB，**CC BY 4.0**）与 `anatomy-female.glb`（133 多系统结构，7.8 MiB，**CC BY 4.0**）
 - 核心映射单一数据源位于 `src/utils/meshBoneMap.js`（供 `SkeletonModel.jsx` 与 `test-bone.cjs` 共用）。
 - 核心交互位于 `src/components/SkeletonModel.jsx`：O(1) 真实 mesh 拾取、`Cranium` 细分解析、高亮/透视/隔离、爆炸拆解、三轴剖面裁剪。
 - 骨骼元数据位于 `src/data/boneData.js`（206 块），世界坐标位于 `src/utils/bonePositions.js`（206 块）。
@@ -25,12 +28,13 @@ npm run dev
 npm run lint
 npm run build
 npm run preview
+npm run test:unit
 TEST_URL=http://localhost:4173 npm run test:bone
 ```
 
 说明：
 
-- `npm run lint` 与 `npm run build` 是提交前必查项。
+- `npm run lint`、`npm run test:unit` 与 `npm run build` 是提交前必查项。
 - `npm run test:bone`（`node test-bone.cjs`）默认连接 `http://localhost:5173`，支持通过 `TEST_URL` 指定 `vite preview`；任意关键断言失败会返回非零退出码。
 - 本机 Playwright 浏览器检测兼容 `chromium-*`、`chromium_headless_shell-*` 及系统 Chrome。
 
@@ -40,19 +44,24 @@ TEST_URL=http://localhost:4173 npm run test:bone
 src/
   components/
     CameraController.jsx  # 单骨聚焦、后侧视角切入与命名预设飞行
-    Canvas3D.jsx          # R3F Canvas、光照、localClippingEnabled、加载进度、悬停浮标
-    InfoPanel.jsx         # 右侧详情与快捷操作（定位/隔离/透视/对侧切换）
-    QuizPanel.jsx         # 右侧停靠双模式测验与错题复习面板
-    Sidebar.jsx           # 左侧搜索、分类筛选/显隐与列表联动
-    SkeletonModel.jsx     # GLB 加载、真实 mesh 拾取、高亮/透视/隔离/拆解/剖面
-    ViewportToolbar.jsx   # 底部悬浮 3D 工具栏
+    Canvas3D.jsx          # SkeletonViewer 薄封装入口
+    InfoPanel.jsx         # 右侧详情（TA2 拉丁名/临床要点/标志/相邻关节骨/快捷操作）
+    QuizPanel.jsx         # 右侧停靠四模式测验（识名/寻骨/关系/临床）与错题复习面板
+    Sidebar.jsx           # 左侧搜索（含拉丁名/缩写）、分类显隐、列表/3级层级树切换
+    SkeletonModel.jsx     # GLB 加载、真实 mesh 拾取、关节联动高亮/透视/隔离/拆解/陈列/剖面
+    SkeletonViewer.jsx    # 可独立嵌入的 3D 骨骼浏览组件
+    ViewportToolbar.jsx   # 底部悬浮双行 3D 工具栏
   data/
+    boneAnatomyMeta.js    # 206 块骨骼 TA2 拉丁名、别名、3 级分组、双向关节邻接与临床题库
     boneData.js           # 206 块骨骼名称、分类、描述
   store/
-    useStore.js           # Zustand 状态（含测验分数与错题本 localStorage 持久化）
+    useStore.js           # Zustand 状态（Node 可测，含测验分数与错题本持久化）
+  types/
+    anatomy.d.ts          # 骨骼数据与 SkeletonViewer TypeScript 类型声明
   utils/
     boneColorMap.js       # 辅助颜色编码工具
     bonePositions.js      # 206 块骨骼 3D 坐标与包围盒尺寸
+    inventoryLayout.js    # 无重叠陈列视图网格布局计算
     meshBoneMap.js        # 单一数据源：mesh 名称归一化映射、颅骨细分、对侧配对、相机预设
 ```
 
@@ -61,7 +70,8 @@ src/
 - `boneData.js`、`bonePositions.js` 的骨骼 ID 必须保持 1:1 一致（206 块 = 180 独立网格 + 26 估算位置）。
 - GLTFLoader 运行时会清洗节点名（空格→`_`、去除`.`），映射表查询必须走 `meshBoneMap.js` 的 `stripMeshSuffix` / `resolveBoneIdFromMeshName`。
 - 压缩或替换 GLB 后，必须跑 `npm run test:bone` 确认 181 个骨骼 mesh + 2 个附属籽骨全部保留且 0 未映射。
-- `SkeletonModel.jsx` 中切勿在滑块拖动（拆解/剖面）时每帧设 `material.needsUpdate = true` 或分配新 `clippingPlanes` 数组，避免 shader 重编译卡顿。
+- 修改代码不得混改 `public/models/ATTRIBUTION.md` 中的模型许可声明；代码协议为 AGPL v3，第三方静态模型保留其上游许可（CC BY-SA 2.1 JP / CC BY 4.0）。
+- `src/utils/gpuStateBatcher.js` 默认阈值 500 网格；当前 128–242 网格直出渲染帧率充足，不要对现有模型强行合并破坏点击拾取。
 
 ## 样式与体验约束
 

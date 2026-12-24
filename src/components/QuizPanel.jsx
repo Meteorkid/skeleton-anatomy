@@ -1,14 +1,23 @@
 import { useState } from 'react'
 import useStore, { getQuizPool } from '../store/useStore'
 import { getBoneById, boneCategories } from '../data/boneData'
+import { getBoneMeta } from '../data/boneAnatomyMeta'
 
-// 通过 key={quizBone} 在切题时自动重置本地提示与输入状态，避免 effect setState
+const QUIZ_MODES = [
+  { id: 'identify', label: '识名' },
+  { id: 'find', label: '寻骨' },
+  { id: 'relation', label: '关系' },
+  { id: 'clinical', label: '临床' },
+]
+
 function QuizBody({
   bone,
+  meta,
   category,
   poolSize,
   quizModeType,
   quizInputMode,
+  quizCorrectOptionId,
   quizOptions,
   quizResult,
   quizWrongBone,
@@ -19,21 +28,26 @@ function QuizBody({
   const [showHint, setShowHint] = useState(false)
   const [inputValue, setInputValue] = useState('')
 
+  const answerId = quizCorrectOptionId || bone.id
+  const answerBone = getBoneById(answerId) || bone
+  const answerMeta = getBoneMeta(answerBone.id)
   const wrongBoneObj = quizWrongBone ? getBoneById(quizWrongBone) : null
 
   const handleTextSubmit = () => {
     if (!inputValue.trim() || quizResult) return
-    const ans = inputValue.trim().toLowerCase()
+    const q = inputValue.trim().toLowerCase()
     const isCorrect =
-      ans === bone.nameZh ||
-      ans === bone.nameEn.toLowerCase() ||
-      ans === bone.id.toLowerCase()
+      q === bone.nameZh.toLowerCase() ||
+      q === bone.nameEn.toLowerCase() ||
+      q === bone.id.toLowerCase() ||
+      Boolean(meta?.latinName && q === meta.latinName.toLowerCase()) ||
+      Boolean(meta?.aliases?.some((a) => a.toLowerCase() === q))
     submitQuizAttempt(isCorrect)
   }
 
   const handleChoiceSubmit = (optionId) => {
     if (quizResult) return
-    submitQuizAttempt(optionId === bone.id, optionId)
+    submitQuizAttempt(optionId === answerId, optionId)
   }
 
   const handleKeyDown = (e) => {
@@ -43,10 +57,15 @@ function QuizBody({
     }
   }
 
+  const showOptions =
+    quizModeType === 'relation' ||
+    quizModeType === 'clinical' ||
+    (quizModeType === 'identify' && quizInputMode === 'choice')
+
   return (
     <>
       <div className="quiz-question">
-        {quizModeType === 'identify' ? (
+        {quizModeType === 'identify' && (
           <div className="quiz-prompt-row">
             <p>请识别 3D 中高亮的<strong>青色骨骼</strong>：</p>
             <div className="quiz-input-toggle">
@@ -66,11 +85,28 @@ function QuizBody({
               </button>
             </div>
           </div>
-        ) : (
+        )}
+
+        {quizModeType === 'find' && (
           <div className="quiz-find-target">
             <p className="quiz-find-tip">请在 3D 模型中点击以下骨骼（共 {poolSize} 块范围）：</p>
             <div className="quiz-find-name">{bone.nameZh}</div>
             <div className="quiz-find-en">{bone.nameEn}</div>
+            {meta?.latinName && <div className="quiz-find-latin">{meta.latinName}</div>}
+          </div>
+        )}
+
+        {quizModeType === 'relation' && (
+          <div className="quiz-relation-target">
+            <p>以下哪块骨骼与 3D 高亮的<strong>「{bone.nameZh}」</strong>直接构成关节？</p>
+            <div className="quiz-find-en">{bone.nameEn} · {meta?.latinName}</div>
+          </div>
+        )}
+
+        {quizModeType === 'clinical' && (
+          <div className="quiz-clinical-target">
+            <p className="quiz-clinical-badge">临床病例推理</p>
+            <p className="quiz-clinical-stem">{meta?.clinicalQuestion || bone.descriptionZh}</p>
           </div>
         )}
 
@@ -84,22 +120,30 @@ function QuizBody({
           </button>
           {showHint && (
             <div className="quiz-hint">
-              <p>分类：{category?.name}</p>
-              <p>{quizModeType === 'identify' ? '描述' : '位置提示'}：{bone.descriptionZh.slice(0, 36)}...</p>
+              <p>分类：{category?.name}{meta?.subGroupName ? ` · ${meta.subGroupName}` : ''}</p>
+              {quizModeType === 'relation' && (
+                <p>该骨共有 {meta?.articulations?.length || 0} 块直接相连的关节骨。</p>
+              )}
+              {quizModeType === 'clinical' && meta?.landmarks?.length > 0 && (
+                <p>相关标志：{meta.landmarks.slice(0, 2).join('、')}</p>
+              )}
+              {(quizModeType === 'identify' || quizModeType === 'find') && (
+                <p>描述：{bone.descriptionZh.slice(0, 36)}...</p>
+              )}
             </div>
           )}
         </div>
       </div>
 
-      {/* 看骨识名：四选一模式 */}
-      {quizModeType === 'identify' && quizInputMode === 'choice' && (
+      {showOptions && (
         <div className="quiz-options">
           {quizOptions.map((optId) => {
             const opt = getBoneById(optId)
             if (!opt) return null
+            const optMeta = getBoneMeta(optId)
             let statusClass = ''
             if (quizResult) {
-              if (optId === bone.id) statusClass = 'option-correct'
+              if (optId === answerId) statusClass = 'option-correct'
               else if (optId === quizWrongBone) statusClass = 'option-wrong'
             }
             return (
@@ -111,19 +155,18 @@ function QuizBody({
                 onClick={() => handleChoiceSubmit(optId)}
               >
                 <span className="opt-zh">{opt.nameZh}</span>
-                <span className="opt-en">{opt.nameEn}</span>
+                <span className="opt-en">{opt.nameEn}{optMeta?.latinName ? ` · ${optMeta.latinName}` : ''}</span>
               </button>
             )
           })}
         </div>
       )}
 
-      {/* 看骨识名：文本输入模式 */}
       {quizModeType === 'identify' && quizInputMode === 'text' && (
         <div className="quiz-input-area">
           <input
             type="text"
-            placeholder="输入骨骼名称（中文、英文或 ID）"
+            placeholder="输入中文、英文、拉丁名或缩写"
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
             onKeyDown={handleKeyDown}
@@ -141,16 +184,21 @@ function QuizBody({
       {quizResult && (
         <div className={`quiz-result ${quizResult}`}>
           {quizResult === 'correct' ? (
-            <p>✓ 回答正确！<strong>{bone.nameZh}</strong> ({bone.nameEn})</p>
+            <p>
+              ✓ 回答正确！<strong>{answerBone.nameZh}</strong> ({answerBone.nameEn})
+            </p>
           ) : (
             <p>
               ✕ {wrongBoneObj ? `你选了「${wrongBoneObj.nameZh}」，` : ''}
-              正确答案：<strong>{bone.nameZh}</strong> ({bone.nameEn})
+              正确答案：<strong>{answerBone.nameZh}</strong> ({answerBone.nameEn})
             </p>
           )}
           <div className="quiz-answer-detail">
             <span className="info-category-badge">{category?.name}</span>
-            <p>{bone.descriptionZh}</p>
+            {answerMeta?.latinName && (
+              <div className="quiz-answer-latin">{answerMeta.latinName}</div>
+            )}
+            <p>{answerMeta?.clinicalNote || answerBone.descriptionZh}</p>
           </div>
           <button type="button" className="quiz-next" onClick={nextQuizBone}>
             下一题 →
@@ -167,6 +215,7 @@ export default function QuizPanel() {
   const quizInputMode = useStore((s) => s.quizInputMode)
   const quizScope = useStore((s) => s.quizScope)
   const quizBone = useStore((s) => s.quizBone)
+  const quizCorrectOptionId = useStore((s) => s.quizCorrectOptionId)
   const quizOptions = useStore((s) => s.quizOptions)
   const quizResult = useStore((s) => s.quizResult)
   const quizWrongBone = useStore((s) => s.quizWrongBone)
@@ -186,8 +235,9 @@ export default function QuizPanel() {
   if (!quizMode) return null
 
   const bone = quizBone ? getBoneById(quizBone) : null
+  const meta = bone ? getBoneMeta(bone.id) : null
   const category = bone ? boneCategories.find((c) => c.id === bone.category) : null
-  const poolSize = getQuizPool(quizScope, quizWrongList).length
+  const poolSize = getQuizPool(quizScope, quizWrongList, quizModeType).length
 
   return (
     <div className="quiz-panel">
@@ -208,41 +258,39 @@ export default function QuizPanel() {
         <button type="button" className="quiz-close" onClick={stopQuiz} title="退出测验">✕</button>
       </div>
 
-      {/* 双模式切换（借鉴 live-anatomy-atlas） + 出题范围 */}
+      {/* 四模式切换 + 出题范围 */}
       <div className="quiz-controls">
         <div className="quiz-mode-tabs">
-          <button
-            type="button"
-            className={`quiz-tab ${quizModeType === 'identify' ? 'active' : ''}`}
-            onClick={() => setQuizModeType('identify')}
-          >
-            看骨识名
-          </button>
-          <button
-            type="button"
-            className={`quiz-tab ${quizModeType === 'find' ? 'active' : ''}`}
-            onClick={() => setQuizModeType('find')}
-          >
-            听名寻骨
-          </button>
-        </div>
-        <select
-          className="quiz-scope-select"
-          value={quizScope}
-          onChange={(e) => setQuizScope(e.target.value)}
-          aria-label="出题范围"
-        >
-          <option value="mesh">独立网格 (180)</option>
-          <option value="all">全部骨骼 (206)</option>
-          <option value="wrong" disabled={quizWrongList.length === 0}>
-            错题复习 ({quizWrongList.length})
-          </option>
-          {boneCategories.map((cat) => (
-            <option key={cat.id} value={cat.id}>
-              {cat.name} ({cat.count})
-            </option>
+          {QUIZ_MODES.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              className={`quiz-tab ${quizModeType === m.id ? 'active' : ''}`}
+              onClick={() => setQuizModeType(m.id)}
+            >
+              {m.label}
+            </button>
           ))}
-        </select>
+        </div>
+        {quizModeType !== 'clinical' && (
+          <select
+            className="quiz-scope-select"
+            value={quizScope}
+            onChange={(e) => setQuizScope(e.target.value)}
+            aria-label="出题范围"
+          >
+            <option value="mesh">独立网格 (180)</option>
+            <option value="all">全部骨骼 (206)</option>
+            <option value="wrong" disabled={quizWrongList.length === 0}>
+              错题复习 ({quizWrongList.length})
+            </option>
+            {boneCategories.map((cat) => (
+              <option key={cat.id} value={cat.id}>
+                {cat.name} ({cat.count})
+              </option>
+            ))}
+          </select>
+        )}
       </div>
 
       {quizWrongList.length > 0 && (
@@ -271,12 +319,14 @@ export default function QuizPanel() {
 
       {bone && (
         <QuizBody
-          key={`${quizBone}-${quizModeType}`}
+          key={`${quizBone}-${quizModeType}-${quizCorrectOptionId || ''}`}
           bone={bone}
+          meta={meta}
           category={category}
           poolSize={poolSize}
           quizModeType={quizModeType}
           quizInputMode={quizInputMode}
+          quizCorrectOptionId={quizCorrectOptionId}
           quizOptions={quizOptions}
           quizResult={quizResult}
           quizWrongBone={quizWrongBone}

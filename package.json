@@ -8,6 +8,7 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
+    "test:unit": "node --test tests/anatomy.test.mjs",
     "test:bone": "node test-bone.cjs",
     "test:license": "node --test src/license/licenseClient.test.mjs"
   },

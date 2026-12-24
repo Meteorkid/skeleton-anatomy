@@ -99,6 +99,108 @@ body {
   color: var(--text-muted);
 }
 
+.model-switcher {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  background: var(--surface-hover);
+  margin-left: 8px;
+}
+
+.model-switch-btn {
+  padding: 5px 10px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s;
+}
+
+.model-switch-btn:hover {
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.model-switch-btn.active {
+  background: var(--accent-glow);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.category-btn.active-cartilage {
+  background: rgba(126, 184, 218, 0.16);
+  border-color: rgba(126, 184, 218, 0.55);
+  color: #7eb8da;
+}
+
+[data-theme="light"] .category-btn.active-cartilage {
+  color: #0284c7;
+  border-color: rgba(2, 132, 199, 0.45);
+}
+
+.multi-systems-panel {
+  padding: 0 12px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.system-layer-row {
+  padding: 5px 0;
+}
+
+.system-layer-row.is-hidden {
+  opacity: 0.52;
+}
+
+.system-layer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 3px;
+}
+
+.system-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.system-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid;
+  flex-shrink: 0;
+}
+
+.system-opacity-slider {
+  width: 100%;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.system-mini-tag {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--text-muted);
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+}
+
+.quiz-toggle-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
 .header-actions {
   margin-left: auto;
   display: flex;
@@ -229,6 +331,88 @@ body {
   letter-spacing: 1px;
 }
 
+.bone-list-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px 8px;
+}
+
+.bone-list-count {
+  font-size: 11px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+
+.sidebar-view-toggle {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.sidebar-view-toggle button {
+  padding: 2px 8px;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.sidebar-view-toggle button.active {
+  background: var(--accent-glow);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.tree-cat {
+  margin-bottom: 4px;
+}
+
+.tree-cat-header,
+.tree-subgroup-header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  cursor: pointer;
+  text-align: left;
+  border-radius: 6px;
+  transition: background 0.15s;
+}
+
+.tree-cat-header {
+  padding: 7px 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.tree-subgroup-header {
+  padding: 5px 10px 5px 20px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.tree-cat-header:hover,
+.tree-subgroup-header:hover {
+  background: var(--surface-hover);
+}
+
+.tree-count {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.tree-children .bone-list-item {
+  padding-left: 30px;
+}
+
 .bone-list-item {
   display: flex;
   flex-direction: column;
@@ -335,6 +519,16 @@ body {
   font-size: 13px;
   font-weight: 600;
   color: var(--text-primary);
+}
+
+.hover-tooltip-latin {
+  font-size: 10px;
+  color: var(--accent-light);
+  font-style: italic;
+}
+
+[data-theme="light"] .hover-tooltip-latin {
+  color: var(--accent);
 }
 
 .hover-tooltip-en {
@@ -663,11 +857,57 @@ body {
   padding: 16px 20px 4px;
 }
 
+.info-bone-name-latin {
+  font-size: 12px;
+  font-style: italic;
+  color: var(--accent);
+  padding: 0 20px 14px;
+  opacity: 0.9;
+}
+
+.info-clinical {
+  background: rgba(245, 158, 11, 0.07);
+}
+
+.info-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.info-tag {
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  background: var(--surface-hover);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+}
+
+.info-tag.muted {
+  color: var(--text-secondary);
+}
+
+.info-link-chip {
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 11px;
+  background: rgba(250, 204, 21, 0.1);
+  border: 1px solid rgba(250, 204, 21, 0.35);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.info-link-chip:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
 .info-bone-name-en {
   font-size: 16px;
   color: var(--text-secondary);
-  padding: 0 20px 20px;
-  border-bottom: 1px solid var(--border);
+  padding: 0 20px 6px;
 }
 
 .info-section {
@@ -818,17 +1058,59 @@ body {
   font-weight: 600;
 }
 
+.quiz-find-latin {
+  font-size: 11px;
+  font-style: italic;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.quiz-relation-target p {
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.quiz-clinical-target {
+  padding: 8px 10px;
+  background: rgba(245, 158, 11, 0.08);
+  border: 1px solid rgba(245, 158, 11, 0.25);
+  border-radius: 8px;
+}
+
+.quiz-clinical-badge {
+  display: inline-block;
+  font-size: 10px !important;
+  color: #f59e0b !important;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  margin-bottom: 6px !important;
+}
+
+.quiz-clinical-stem {
+  font-size: 13px !important;
+  line-height: 1.65;
+  margin-bottom: 0 !important;
+}
+
+.quiz-answer-latin {
+  font-size: 11px;
+  font-style: italic;
+  color: var(--accent);
+  margin-top: 6px;
+}
+
 .quiz-controls {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
+  align-items: stretch;
   gap: 8px;
   padding: 10px 16px;
   border-bottom: 1px solid var(--border);
 }
 
 .quiz-mode-tabs {
-  display: inline-flex;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
   border: 1px solid var(--border);
   border-radius: 8px;
   overflow: hidden;
@@ -1177,6 +1459,15 @@ body {
   }
   .app-subtitle {
     display: none;
+  }
+  .model-switcher {
+    margin-left: 0;
+    overflow-x: auto;
+    max-width: 180px;
+  }
+  .model-switch-btn {
+    padding: 4px 7px;
+    font-size: 11px;
   }
 
   /* 移动端切换按钮 */

@@ -24,7 +24,11 @@ import {
   stripMeshSuffix,
 } from '../src/utils/meshBoneMap.js'
 import { computeInventoryGrid } from '../src/utils/inventoryLayout.js'
-import { buildQuizOptions, buildQuizRound, getQuizPool } from '../src/store/useStore.js'
+import useStore, { buildQuizOptions, buildQuizRound, getQuizPool } from '../src/store/useStore.js'
+import { buildShareUrl, decodeViewState, encodeViewState } from '../src/utils/viewStateUrl.js'
+import { getCategoryMastery, getDueBoneIds, gradeSrsCard, migrateWrongListToSrs } from '../src/utils/srsEngine.js'
+import { OSTEOLOGY_PINS, getPinsForBone } from '../src/data/osteologyPins.js'
+import { getNeurovascularLink } from '../src/data/neurovascularLinks.js'
 import {
   BP3D_EXTRA_FMA,
   BP3D_FMA_BY_BONE_ID,
@@ -195,4 +199,96 @@ test('GPU 状态纹理合批工具阈值与 RGBA 像素编码正确', () => {
   assert.ok(stateTex.data[o + 3] >= 127 && stateTex.data[o + 3] <= 128)
   setBatchPartState(stateTex, 5, { visible: false, opacity: 1 })
   assert.equal(stateTex.data[o + 3], 0)
+})
+
+test('视图状态 URL 编解码安全可靠并校验非法参数', () => {
+  const state = {
+    modelMode: 'bp3d',
+    selectedBone: 'femur_l',
+    viewMode: 'ghost',
+    hiddenCategories: ['ear_ossicles'],
+    hiddenBoneIds: ['rib_l1'],
+    hiddenMultiKeys: ['skin'],
+    clipPlane: { axis: 'x', position: 0.42, invert: true },
+    explodeFactor: 0.36,
+    inventoryMode: false,
+    showPins: true,
+    showCartilage: false,
+  }
+  const camera = { position: [1.234, 2.345, 3.456], target: [0.1, 0.2, 0.3] }
+  const qs = encodeViewState(state, camera)
+  const decoded = decodeViewState(qs)
+  assert.equal(decoded.modelMode, 'bp3d')
+  assert.equal(decoded.selectedBone, 'femur_l')
+  assert.equal(decoded.viewMode, 'ghost')
+  assert.deepEqual(decoded.hiddenCategories, ['ear_ossicles'])
+  assert.deepEqual(decoded.hiddenBoneIds, ['rib_l1'])
+  assert.deepEqual(decoded.clipPlane, { axis: 'x', position: 0.42, invert: true })
+  assert.equal(decoded.explodeFactor, 0.36)
+  assert.equal(decoded.showPins, true)
+  assert.equal(decoded.showCartilage, false)
+  assert.deepEqual(decoded.camera.position, [1.23, 2.35, 3.46])
+
+  const shareUrl = buildShareUrl('https://example.com/app', state, camera)
+  assert.ok(shareUrl.includes('m=bp3d'))
+
+  // 非法参数安全过滤；越界剖面位置被安全夹紧到 [0.02, 0.98]
+  assert.equal(decodeViewState('?m=hacked&vm=bad&cp=bad:0.5:0&ex=NaN'), null)
+  const clamped = decodeViewState('?m=hacked&vm=bad&cp=z:99:0&ex=NaN')
+  assert.deepEqual(clamped, { clipPlane: { axis: 'z', position: 0.98, invert: false } })
+})
+
+test('SRS 间隔重复算法与分类掌握度统计正确', () => {
+  const now = 1_700_000_000_000
+  const c1 = gradeSrsCard(null, 'good', now)
+  assert.equal(c1.reps, 1)
+  assert.equal(c1.intervalDays, 1)
+  const c2 = gradeSrsCard(c1, 'good', now)
+  assert.equal(c2.reps, 2)
+  assert.equal(c2.intervalDays, 3)
+  const cFail = gradeSrsCard(c2, 'again', now)
+  assert.equal(cFail.reps, 0)
+  assert.equal(cFail.lapses, 1)
+
+  const migrated = migrateWrongListToSrs({}, ['femur_l'], now)
+  assert.deepEqual(getDueBoneIds(migrated, now), ['femur_l'])
+  const mastery = getCategoryMastery({ femur_l: c2 }, bones, boneCategories)
+  const lower = mastery.find((m) => m.id === 'lower_limb')
+  assert.equal(lower.mastered, 1)
+})
+
+test('3D 骨性标志 Pins 贴合骨面且股骨解剖内外侧顺序正确', () => {
+  assert.ok(OSTEOLOGY_PINS.length >= 30)
+  for (const p of OSTEOLOGY_PINS) {
+    assert.ok(['raycast', 'nearest_vertex'].includes(p.surface))
+    assert.equal(p.pos.length, 3)
+  }
+  const head = OSTEOLOGY_PINS.find((p) => p.id === 'femur_head_l')
+  const neck = OSTEOLOGY_PINS.find((p) => p.id === 'femur_neck_l')
+  const gt = OSTEOLOGY_PINS.find((p) => p.id === 'femur_gt_l')
+  assert.ok(head.pos[0] < neck.pos[0] && neck.pos[0] < gt.pos[0], '左股骨头→颈→大转子 X 坐标应由内向外递增')
+
+  // 右股骨镜像生成
+  const rightPins = getPinsForBone('femur_r')
+  assert.equal(rightPins.length, getPinsForBone('femur_l').length)
+  assert.equal(rightPins.find((p) => p.id === 'femur_head_r').pos[0], -head.pos[0])
+})
+
+test('多系统神经血管关联覆盖重点肌肉与内脏', () => {
+  assert.ok(getNeurovascularLink('deltoid_l')?.nerveZh.includes('腋神经'))
+  assert.ok(getNeurovascularLink('diaphragm')?.nerveZh.includes('膈神经'))
+  assert.ok(getNeurovascularLink('heart')?.arteryZh.includes('冠状动脉'))
+  assert.ok(getNeurovascularLink('quadriceps_r')?.nerveZh.includes('股神经'))
+})
+
+test('useStore 支持逐层隐藏与撤销/重做栈', () => {
+  useStore.getState().unhideAll()
+  useStore.getState().hideBone('rib_l1')
+  assert.ok(useStore.getState().hiddenBoneIds.includes('rib_l1'))
+  useStore.getState().undoViewAction()
+  assert.ok(!useStore.getState().hiddenBoneIds.includes('rib_l1'))
+  useStore.getState().redoViewAction()
+  assert.ok(useStore.getState().hiddenBoneIds.includes('rib_l1'))
+  useStore.getState().unhideAll()
+  assert.equal(useStore.getState().hiddenBoneIds.length, 0)
 })

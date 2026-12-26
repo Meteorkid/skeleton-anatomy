@@ -17,6 +17,7 @@ import {
   stripMeshSuffix,
 } from '../utils/meshBoneMap'
 import { computeInventoryGrid } from '../utils/inventoryLayout'
+import { OSTEOLOGY_PINS } from '../data/osteologyPins'
 
 const CT_MODEL_PATH = '/models/ct_derived_human_skeleton.glb'
 const BP3D_MODEL_PATH = '/models/bp3d_skeleton_242.glb'
@@ -256,6 +257,13 @@ function initMeshRecords(cloned, isBp3d) {
   return records
 }
 
+function isExactOrQuizTarget(boneId, activeFocusId, quizMode, quizResult, quizBone) {
+  if (!boneId) return false
+  if (activeFocusId && boneId === activeFocusId) return true
+  if (quizMode && !quizResult && boneId === quizBone) return true
+  return false
+}
+
 function applyMeshMaterials(meshRecords, state) {
   if (!meshRecords.length) return
   const {
@@ -270,6 +278,7 @@ function applyMeshMaterials(meshRecords, state) {
     showArticulations,
     clipPlane,
     hiddenCategories,
+    hiddenBoneIds,
     quizMode,
     quizModeType,
     quizBone,
@@ -284,6 +293,7 @@ function applyMeshMaterials(meshRecords, state) {
   }
 
   const hiddenSet = new Set(hiddenCategories)
+  const hiddenBoneSet = new Set(hiddenBoneIds)
   const baseColor = theme === 'dark' ? COLOR_DARK_BASE : COLOR_LIGHT_BASE
   const cartilageBase = theme === 'dark' ? COLOR_CARTILAGE_DARK : COLOR_CARTILAGE_LIGHT
   const isQuizIdentifyPending = quizMode && quizModeType === 'identify' && !quizResult
@@ -317,10 +327,11 @@ function applyMeshMaterials(meshRecords, state) {
   for (const rec of meshRecords) {
     const { mesh, material, boneId, extraInfo, isCranium, isCartilage, category } = rec
     const categoryHidden = category ? hiddenSet.has(category) : false
+    const boneHidden = boneId ? hiddenBoneSet.has(boneId) : false
     const isExtraSelected = Boolean(selectedExtraId && extraInfo?.id === selectedExtraId)
     const isExtraHovered = Boolean(hoveredExtraId && extraInfo?.id === hoveredExtraId && !isExtraSelected)
 
-    if (isCartilage && !showCartilage && !isExtraSelected) {
+    if ((isCartilage && !showCartilage && !isExtraSelected) || (boneHidden && !isExactOrQuizTarget(boneId, activeFocusId, quizMode, quizResult, quizBone))) {
       mesh.visible = false
       continue
     }
@@ -466,6 +477,7 @@ function GLBSkeleton({ modelMode, onHoverPointer, onBoneSelect }) {
   const showArticulations = useStore((s) => s.showArticulations)
   const clipPlane = useStore((s) => s.clipPlane)
   const hiddenCategories = useStore((s) => s.hiddenCategories)
+  const hiddenBoneIds = useStore((s) => s.hiddenBoneIds)
   const quizMode = useStore((s) => s.quizMode)
   const quizModeType = useStore((s) => s.quizModeType)
   const quizBone = useStore((s) => s.quizBone)
@@ -535,6 +547,7 @@ function GLBSkeleton({ modelMode, onHoverPointer, onBoneSelect }) {
       showArticulations,
       clipPlane,
       hiddenCategories,
+      hiddenBoneIds,
       quizMode,
       quizModeType,
       quizBone,
@@ -554,6 +567,7 @@ function GLBSkeleton({ modelMode, onHoverPointer, onBoneSelect }) {
     showArticulations,
     clipPlane,
     hiddenCategories,
+    hiddenBoneIds,
     quizMode,
     quizModeType,
     quizBone,
@@ -640,6 +654,7 @@ function GLBSkeleton({ modelMode, onHoverPointer, onBoneSelect }) {
             showArticulations: useStore.getState().showArticulations,
             clipPlane: useStore.getState().clipPlane,
             hiddenCategories: useStore.getState().hiddenCategories,
+            hiddenBoneIds: useStore.getState().hiddenBoneIds,
             quizMode: useStore.getState().quizMode,
             quizModeType: useStore.getState().quizModeType,
             quizBone: useStore.getState().quizBone,
@@ -800,6 +815,72 @@ function ClippingGuide() {
   )
 }
 
+// 3D 骨性标志大头针（仅在未爆炸、未陈列且开启 Pins 时展示，点击弹出定义卡）
+function LandmarkPins({ onHoverPointer }) {
+  const showPins = useStore((s) => s.showPins)
+  const selectedPinId = useStore((s) => s.selectedPinId)
+  const selectedBone = useStore((s) => s.selectedBone)
+  const inventoryMode = useStore((s) => s.inventoryMode)
+  const explodeFactor = useStore((s) => s.explodeFactor)
+  const hiddenBoneIds = useStore((s) => s.hiddenBoneIds)
+  const setSelectedPinId = useStore((s) => s.setSelectedPinId)
+  const focusBone = useStore((s) => s.focusBone)
+
+  if (!showPins || inventoryMode || explodeFactor > 0.01) return null
+  const hiddenSet = new Set(hiddenBoneIds)
+
+  return (
+    <group>
+      {OSTEOLOGY_PINS.map((pin) => {
+        if (hiddenSet.has(pin.boneId)) return null
+        const isActive = selectedPinId === pin.id
+        const onSelectedBone = selectedBone === pin.boneId
+        const radius = isActive ? 0.052 : onSelectedBone ? 0.044 : 0.034
+        const color = isActive ? '#38bdf8' : onSelectedBone ? '#ff6b35' : '#f59e0b'
+        return (
+          <mesh
+            key={pin.id}
+            position={pin.pos}
+            renderOrder={3}
+            onClick={(e) => {
+              e.stopPropagation()
+              focusBone(pin.boneId)
+              setSelectedPinId(pin.id)
+            }}
+            onPointerMove={(e) => {
+              e.stopPropagation()
+              document.body.style.cursor = 'pointer'
+              if (onHoverPointer) {
+                onHoverPointer(null, e.clientX, e.clientY, {
+                  nameZh: `📍 ${pin.nameZh}`,
+                  nameEn: pin.nameEn,
+                  latinName: pin.boneId,
+                })
+              }
+            }}
+            onPointerOut={() => {
+              document.body.style.cursor = 'default'
+              if (onHoverPointer) onHoverPointer(null, 0, 0, null)
+            }}
+          >
+            <sphereGeometry args={[radius, 14, 14]} />
+            <meshStandardMaterial
+              color={color}
+              emissive={color}
+              emissiveIntensity={isActive ? 0.9 : 0.45}
+              roughness={0.25}
+              metalness={0.1}
+              depthTest={false}
+              transparent
+              opacity={isActive ? 0.98 : 0.9}
+            />
+          </mesh>
+        )
+      })}
+    </group>
+  )
+}
+
 export default function SkeletonModel({ modelMode = 'ct', onHoverPointer, onBoneSelect }) {
   return (
     <group>
@@ -810,6 +891,7 @@ export default function SkeletonModel({ modelMode = 'ct', onHoverPointer, onBone
         onBoneSelect={onBoneSelect}
       />
       <SelectionIndicators modelMode={modelMode} />
+      <LandmarkPins onHoverPointer={onHoverPointer} />
       <ClippingGuide />
     </group>
   )

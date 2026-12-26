@@ -93,7 +93,8 @@ function initMultiRecords(cloned) {
 }
 
 function applyMultiMaterials(records, state) {
-  const { systemStates, selectedKey, hoveredKey, clipPlane } = state
+  const { systemStates, selectedKey, hoveredKey, clipPlane, hiddenMultiKeys = [] } = state
+  const hiddenKeySet = new Set(hiddenMultiKeys)
   const clipActive = clipPlane && clipPlane.axis !== 'none'
   if (clipActive) {
     const range = CLIP_BOUNDS[clipPlane.axis]
@@ -111,7 +112,7 @@ function applyMultiMaterials(records, state) {
     const isSelected = selectedKey === info.key
     const isHovered = hoveredKey === info.key && !isSelected
 
-    mesh.visible = Boolean(sysCfg.visible || isSelected)
+    mesh.visible = !hiddenKeySet.has(info.key) && Boolean(sysCfg.visible || isSelected)
     if (!mesh.visible) continue
 
     const opacity = isSelected ? Math.max(sysCfg.opacity, 0.92) : sysCfg.opacity
@@ -160,6 +161,7 @@ export default function MultiSystemModel({ sex = 'male', onHoverPointer }) {
   const selectMultiPart = useStore((s) => s.selectMultiPart)
   const setMultiParts = useStore((s) => s.setMultiParts)
   const clipPlane = useStore((s) => s.clipPlane)
+  const hiddenMultiKeys = useStore((s) => s.hiddenMultiKeys)
 
   const recordsRef = useRef([])
   const hoveredKeyRef = useRef(null)
@@ -191,8 +193,9 @@ export default function MultiSystemModel({ sex = 'male', onHoverPointer }) {
       selectedKey: selectedMultiPart?.key || null,
       hoveredKey: hoveredKeyRef.current,
       clipPlane,
+      hiddenMultiKeys,
     })
-  }, [cloned, systemStates, selectedMultiPart, clipPlane])
+  }, [cloned, systemStates, selectedMultiPart, clipPlane, hiddenMultiKeys])
 
   const handleClick = useCallback(
     (e) => {
@@ -219,6 +222,7 @@ export default function MultiSystemModel({ sex = 'male', onHoverPointer }) {
           selectedKey: useStore.getState().selectedMultiPart?.key || null,
           hoveredKey: info.key,
           clipPlane: useStore.getState().clipPlane,
+          hiddenMultiKeys: useStore.getState().hiddenMultiKeys,
         })
       }
       if (onHoverPointer) {
@@ -240,6 +244,7 @@ export default function MultiSystemModel({ sex = 'male', onHoverPointer }) {
       selectedKey: useStore.getState().selectedMultiPart?.key || null,
       hoveredKey: null,
       clipPlane: useStore.getState().clipPlane,
+      hiddenMultiKeys: useStore.getState().hiddenMultiKeys,
     })
     if (onHoverPointer) onHoverPointer(null, 0, 0, null)
   }, [onHoverPointer])

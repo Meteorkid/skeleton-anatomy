@@ -1,5 +1,7 @@
+import { useState } from 'react'
 import useStore from '../store/useStore'
 import { CAMERA_PRESETS } from '../utils/meshBoneMap'
+import { buildShareUrl } from '../utils/viewStateUrl'
 
 const PRESET_LABELS_EN = {
   anterior: 'Front',
@@ -18,8 +20,8 @@ const CLIP_AXES = [
   { id: 'y', labelZh: '横', labelEn: 'Axi', titleZh: '横断面剖切 (Y)', titleEn: 'Axial clipping (Y)' },
 ]
 
-// 底部悬浮工具栏：双行紧凑布局，确保 1024px~1440px 下无裁剪且不遮挡足部
-export default function ViewportToolbar({ locale = 'zh' }) {
+// 底部悬浮工具栏：双行紧凑布局，集成视角、模式、剖切、拆解、陈列、标志点、撤销/重做、分享/书签/截图
+export default function ViewportToolbar({ locale = 'zh', poseGetterRef }) {
   const isZh = locale !== 'en'
   const modelMode = useStore((s) => s.modelMode)
   const viewMode = useStore((s) => s.viewMode)
@@ -31,14 +33,118 @@ export default function ViewportToolbar({ locale = 'zh' }) {
   const clipPlane = useStore((s) => s.clipPlane)
   const setClipPlane = useStore((s) => s.setClipPlane)
   const selectedBone = useStore((s) => s.selectedBone)
+  const showPins = useStore((s) => s.showPins)
+  const toggleShowPins = useStore((s) => s.toggleShowPins)
+  const canUndo = useStore((s) => s.historyPast.length > 0)
+  const canRedo = useStore((s) => s.historyFuture.length > 0)
+  const undoViewAction = useStore((s) => s.undoViewAction)
+  const redoViewAction = useStore((s) => s.redoViewAction)
+  const savedViews = useStore((s) => s.savedViews)
+  const saveViewBookmark = useStore((s) => s.saveViewBookmark)
+  const deleteViewBookmark = useStore((s) => s.deleteViewBookmark)
+  const applyViewSnapshot = useStore((s) => s.applyViewSnapshot)
+  const requestCapture = useStore((s) => s.requestCapture)
   const flyToPreset = useStore((s) => s.flyToPreset)
   const resetView = useStore((s) => s.resetView)
+
+  const [shareHint, setShareHint] = useState('')
+  const [bookmarkOpen, setBookmarkOpen] = useState(false)
+  const [bookmarkName, setBookmarkName] = useState('')
 
   const clipActive = clipPlane.axis !== 'none'
   const isMultiSystem = modelMode === 'male' || modelMode === 'female'
 
+  const getCurrentSnapshot = () => {
+    const st = useStore.getState()
+    const camera = poseGetterRef?.current ? poseGetterRef.current() : null
+    return {
+      modelMode: st.modelMode,
+      selectedBone: st.selectedBone,
+      viewMode: st.viewMode,
+      hiddenCategories: st.hiddenCategories,
+      hiddenBoneIds: st.hiddenBoneIds,
+      hiddenMultiKeys: st.hiddenMultiKeys,
+      clipPlane: st.clipPlane,
+      explodeFactor: st.explodeFactor,
+      inventoryMode: st.inventoryMode,
+      showPins: st.showPins,
+      showCartilage: st.showCartilage,
+      camera,
+    }
+  }
+
+  const handleShare = async () => {
+    const snap = getCurrentSnapshot()
+    const url = buildShareUrl(window.location.href, snap, snap.camera)
+    try {
+      await navigator.clipboard.writeText(url)
+      setShareHint(isZh ? '已复制' : 'Copied')
+    } catch {
+      window.history.replaceState(null, '', url)
+      setShareHint(isZh ? '已更新地址栏' : 'URL updated')
+    }
+    setTimeout(() => setShareHint(''), 1800)
+  }
+
+  const handleSaveBookmark = () => {
+    const snap = getCurrentSnapshot()
+    const fallbackName = isZh
+      ? `${modelMode.toUpperCase()} 视图 ${savedViews.length + 1}`
+      : `${modelMode.toUpperCase()} View ${savedViews.length + 1}`
+    saveViewBookmark(bookmarkName.trim() || fallbackName, snap)
+    setBookmarkName('')
+  }
+
   return (
-    <div className="viewport-toolbar" role="toolbar" aria-label={isZh ? '3D 视图控制' : '3D viewport controls'}>
+    <>
+      {bookmarkOpen && (
+        <div className="bookmark-popover" role="dialog" aria-label={isZh ? '收藏视图与导览' : 'Saved views'}>
+          <div className="bookmark-head">
+            <span>{isZh ? '收藏视图 / 导览' : 'Saved Views'}</span>
+            <button type="button" className="pin-detail-close" onClick={() => setBookmarkOpen(false)} aria-label="Close">✕</button>
+          </div>
+          <div className="bookmark-add-row">
+            <input
+              type="text"
+              value={bookmarkName}
+              onChange={(e) => setBookmarkName(e.target.value)}
+              placeholder={isZh ? '输入视角名称...' : 'Bookmark name...'}
+              onKeyDown={(e) => { if (e.key === 'Enter') handleSaveBookmark() }}
+            />
+            <button type="button" className="toolbar-btn active" onClick={handleSaveBookmark}>
+              {isZh ? '保存' : 'Save'}
+            </button>
+          </div>
+          <div className="bookmark-list">
+            {savedViews.length === 0 ? (
+              <div className="bookmark-empty">{isZh ? '暂无收藏视图' : 'No saved views yet'}</div>
+            ) : (
+              savedViews.map((v) => (
+                <div key={v.id} className="bookmark-item">
+                  <button
+                    type="button"
+                    className="bookmark-apply"
+                    onClick={() => { applyViewSnapshot(v.snapshot); setBookmarkOpen(false) }}
+                  >
+                    {v.name}
+                  </button>
+                  <button
+                    type="button"
+                    className="bookmark-del"
+                    onClick={() => deleteViewBookmark(v.id)}
+                    aria-label={isZh ? '删除书签' : 'Delete bookmark'}
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+
+      <div className="viewport-toolbar" role="toolbar" aria-label={isZh ? '3D 视图控制' : '3D viewport controls'}>
+
       <div className="toolbar-row">
         <div className="toolbar-group toolbar-presets">
           {CAMERA_PRESETS.map((preset) => {
@@ -59,14 +165,63 @@ export default function ViewportToolbar({ locale = 'zh' }) {
 
         <span className="toolbar-divider" aria-hidden="true" />
 
-        <button
-          type="button"
-          className="toolbar-btn toolbar-reset"
-          onClick={resetView}
-          title={isZh ? '重置视角、剖面、拆解与显隐 (快捷键 R)' : 'Reset camera, clipping, explode, and visibility (R)'}
-        >
-          {isZh ? '↺ 重置' : '↺ Reset'}
-        </button>
+        <div className="toolbar-group">
+          <button
+            type="button"
+            className="toolbar-btn toolbar-btn-compact"
+            onClick={undoViewAction}
+            disabled={!canUndo}
+            title={isZh ? '撤销视图/隐藏操作 (Ctrl/Cmd+Z)' : 'Undo (Ctrl/Cmd+Z)'}
+            aria-label={isZh ? '撤销' : 'Undo'}
+          >
+            ↶
+          </button>
+          <button
+            type="button"
+            className="toolbar-btn toolbar-btn-compact"
+            onClick={redoViewAction}
+            disabled={!canRedo}
+            title={isZh ? '重做 (Ctrl/Cmd+Shift+Z)' : 'Redo (Ctrl/Cmd+Shift+Z)'}
+            aria-label={isZh ? '重做' : 'Redo'}
+          >
+            ↷
+          </button>
+          <button
+            type="button"
+            className="toolbar-btn toolbar-btn-compact"
+            onClick={() => setBookmarkOpen((v) => !v)}
+            title={isZh ? '收藏视图 / 复习导览' : 'Saved views / tour'}
+            aria-label={isZh ? '收藏视图' : 'Saved views'}
+          >
+            ★
+          </button>
+          <button
+            type="button"
+            className="toolbar-btn toolbar-btn-compact"
+            onClick={handleShare}
+            title={isZh ? '复制当前视角分享链接' : 'Copy shareable view link'}
+            aria-label={isZh ? '分享链接' : 'Copy share link'}
+          >
+            {shareHint || '🔗'}
+          </button>
+          <button
+            type="button"
+            className="toolbar-btn toolbar-btn-compact"
+            onClick={requestCapture}
+            title={isZh ? '导出当前画面 PNG 截图' : 'Export PNG screenshot'}
+            aria-label={isZh ? '导出 PNG 截图' : 'Export PNG'}
+          >
+            📷
+          </button>
+          <button
+            type="button"
+            className="toolbar-btn toolbar-reset"
+            onClick={resetView}
+            title={isZh ? '重置视角、剖面、拆解与显隐 (快捷键 R)' : 'Reset camera, clipping, explode, and visibility (R)'}
+          >
+            {isZh ? '↺ 重置' : '↺ Reset'}
+          </button>
+        </div>
       </div>
 
       <div className="toolbar-row">
@@ -101,6 +256,14 @@ export default function ViewportToolbar({ locale = 'zh' }) {
                 }
               >
                 {isZh ? '隔离' : 'Isolate'}
+              </button>
+              <button
+                type="button"
+                className={`toolbar-btn ${showPins ? 'active' : ''}`}
+                onClick={toggleShowPins}
+                title={isZh ? '显示/隐藏 3D 高频骨性标志大头针（点击看定义）' : 'Toggle 3D osteology landmark pins'}
+              >
+                {isZh ? '标志' : 'Pins'}
               </button>
             </div>
             <span className="toolbar-divider" aria-hidden="true" />
@@ -178,6 +341,7 @@ export default function ViewportToolbar({ locale = 'zh' }) {
           </>
         )}
       </div>
-    </div>
+      </div>
+    </>
   )
 }

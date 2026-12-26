@@ -2,56 +2,131 @@ import useStore from '../store/useStore'
 import { bones, getBoneById, boneCategories } from '../data/boneData'
 import { getBoneMeta } from '../data/boneAnatomyMeta'
 import { getVerifiedFmaId } from '../data/bp3dManifest'
+import { getPinsForBone } from '../data/osteologyPins'
+import { getNeurovascularLink } from '../data/neurovascularLinks'
+import { ANATOMY_SYSTEMS } from '../data/multiSystemCatalog'
 import { EAR_OSSICLE_IDS, ESTIMATED_BONE_IDS, getPairedBoneId } from '../utils/meshBoneMap'
 
 const ALL_BONE_IDS = new Set(bones.map((b) => b.id))
 const EAR_OSSICLE_SET = new Set(EAR_OSSICLE_IDS)
 
-export default function InfoPanel() {
+export default function InfoPanel({ locale = 'zh' }) {
+  const isZh = locale !== 'en'
   const modelMode = useStore((s) => s.modelMode)
   const selectedBone = useStore((s) => s.selectedBone)
   const selectedExtra = useStore((s) => s.selectedExtra)
   const selectedMultiPart = useStore((s) => s.selectedMultiPart)
+  const multiParts = useStore((s) => s.multiParts)
   const infoPanelOpen = useStore((s) => s.infoPanelOpen)
   const viewMode = useStore((s) => s.viewMode)
   const showArticulations = useStore((s) => s.showArticulations)
+  const showPins = useStore((s) => s.showPins)
   const setViewMode = useStore((s) => s.setViewMode)
   const toggleShowArticulations = useStore((s) => s.toggleShowArticulations)
+  const toggleShowPins = useStore((s) => s.toggleShowPins)
+  const setSelectedPinId = useStore((s) => s.setSelectedPinId)
+  const hideBone = useStore((s) => s.hideBone)
+  const hideMultiPart = useStore((s) => s.hideMultiPart)
+  const selectMultiPart = useStore((s) => s.selectMultiPart)
   const focusBone = useStore((s) => s.focusBone)
 
   // 多系统男/女模型结构详情
   if (modelMode === 'male' || modelMode === 'female') {
     if (!selectedMultiPart) {
       return (
-        <div className={`info-panel ${infoPanelOpen ? 'open' : ''}`}>
+        <div id="skeleton-info-panel" className={`info-panel collapsed ${infoPanelOpen ? 'open' : ''}`}>
           <div className="info-placeholder">
             <div className="info-icon">🫀</div>
-            <h3>点击任意解剖结构查看详情</h3>
+            <h3>{isZh ? '点击任意解剖结构查看详情' : 'Click any structure for details'}</h3>
             <p>
-              当前模型：{modelMode === 'female' ? '女性全系统' : '男性全系统'}<br />
-              数据来源：BodyParts3D 4.0 / HRA（CC BY 4.0）<br />
-              左侧可调节各系统显隐与透明度
+              {isZh
+                ? `当前模型：${modelMode === 'female' ? '女性全系统' : '男性全系统'}`
+                : `Model: ${modelMode === 'female' ? 'Female Multi-System' : 'Male Multi-System'}`}
+              <br />
+              {isZh ? '数据来源：BodyParts3D 4.0 / HRA（CC BY 4.0）' : 'Source: BodyParts3D 4.0 / HRA (CC BY 4.0)'}
+              <br />
+              {isZh ? '左侧可调节显隐与透明度，支持单击逐层隐藏' : 'Toggle systems on the left or hide structures layer by layer'}
             </p>
           </div>
         </div>
       )
     }
+
+    const nv = getNeurovascularLink(selectedMultiPart.key)
+    const sysLabel = isZh
+      ? selectedMultiPart.systemName
+      : (ANATOMY_SYSTEMS.find((s) => s.id === selectedMultiPart.system)?.nameEn || selectedMultiPart.systemName)
+    const linkedParts = nv
+      ? nv.relatedKeys
+        .map((k) => multiParts.find((p) => p.key === k || p.key.toLowerCase().replace(/\s+/g, '_') === k))
+        .filter(Boolean)
+      : []
+
     return (
-      <div className={`info-panel ${infoPanelOpen ? 'open' : ''}`}>
+      <div id="skeleton-info-panel" className={`info-panel ${infoPanelOpen ? 'open' : ''}`}>
         <div className="info-header">
-          <span className="info-category-badge">{selectedMultiPart.systemName}</span>
+          <span className="info-category-badge">{sysLabel}</span>
           <span className="info-mesh-badge mesh">CC BY 4.0</span>
         </div>
-        <h2 className="info-bone-name-zh">{selectedMultiPart.nameZh}</h2>
-        <p className="info-bone-name-en">{selectedMultiPart.nameEn}</p>
+        <h2 className="info-bone-name-zh">{isZh ? selectedMultiPart.nameZh : selectedMultiPart.nameEn}</h2>
+        <p className="info-bone-name-en">{isZh ? selectedMultiPart.nameEn : selectedMultiPart.nameZh}</p>
+
+        <div className="info-actions">
+          <button
+            type="button"
+            className="info-action-btn"
+            onClick={() => hideMultiPart(selectedMultiPart.key)}
+            title={isZh ? '剥离隐藏当前结构（支持 Ctrl/Cmd+Z 撤销）' : 'Hide this structure (Ctrl/Cmd+Z to undo)'}
+          >
+            {isZh ? '隐藏剥离' : 'Hide layer'}
+          </button>
+        </div>
+
+        {nv && (
+          <>
+            <div className="info-section">
+              <h4>{isZh ? '神经支配' : 'Innervation'}</h4>
+              <p>{isZh ? nv.nerveZh : nv.nerveEn}</p>
+            </div>
+            <div className="info-section">
+              <h4>{isZh ? '主要血供' : 'Blood Supply'}</h4>
+              <p>{isZh ? nv.arteryZh : nv.arteryEn}</p>
+            </div>
+            <div className="info-section info-clinical">
+              <h4>{isZh ? '主要功能' : 'Primary Action / Function'}</h4>
+              <p>{isZh ? nv.actionZh : nv.actionEn}</p>
+            </div>
+          </>
+        )}
+
+        {linkedParts.length > 0 && (
+          <div className="info-section">
+            <h4>{isZh ? `关联结构 (${linkedParts.length})` : `Linked Structures (${linkedParts.length})`}</h4>
+            <div className="info-chip-list">
+              {linkedParts.map((lp) => (
+                <button
+                  key={lp.key}
+                  type="button"
+                  className="info-link-chip"
+                  onClick={() => selectMultiPart(lp)}
+                >
+                  {isZh ? lp.nameZh : lp.nameEn}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div className="info-section">
-          <h4>结构键名</h4>
+          <h4>{isZh ? '结构键名' : 'Structure Key'}</h4>
           <p className="info-id">{selectedMultiPart.key}</p>
         </div>
         <div className="info-section">
-          <h4>模型与许可说明</h4>
+          <h4>{isZh ? '模型与许可说明' : 'Source & License'}</h4>
           <p>
-            来自开源项目 open-anatomy-3d（基于 BodyParts3D 4.0 © DBCLS 与 HuBMAP HRA，CC BY 4.0），仅供解剖教学与可视化参考。
+            {isZh
+              ? '来自开源项目 open-anatomy-3d（基于 BodyParts3D 4.0 © DBCLS 与 HuBMAP HRA，CC BY 4.0），仅供解剖教学与可视化参考。'
+              : 'From open-anatomy-3d (BodyParts3D 4.0 © DBCLS & HuBMAP HRA, CC BY 4.0) for educational reference.'}
           </p>
         </div>
       </div>
@@ -60,29 +135,27 @@ export default function InfoPanel() {
 
   // BP3D 椎间盘 / 肋软骨 / 足底籽骨详情
   if (selectedExtra) {
-    const kindLabel = { disc: '椎间盘', cartilage: '肋软骨', sesamoid: '籽骨' }[selectedExtra.kind] || '附属结构'
+    const kindLabel = isZh
+      ? ({ disc: '椎间盘', cartilage: '肋软骨', sesamoid: '籽骨' }[selectedExtra.kind] || '附属结构')
+      : ({ disc: 'Intervertebral Disc', cartilage: 'Costal Cartilage', sesamoid: 'Sesamoid' }[selectedExtra.kind] || 'Accessory')
     return (
-      <div className={`info-panel ${infoPanelOpen ? 'open' : ''}`}>
+      <div id="skeleton-info-panel" className={`info-panel ${infoPanelOpen ? 'open' : ''}`}>
         <div className="info-header">
           <span className="info-category-badge">{kindLabel}</span>
-          <span className="info-mesh-badge mesh">独立 3D 网格</span>
+          <span className="info-mesh-badge mesh">{isZh ? '独立 3D 网格' : '3D Mesh'}</span>
         </div>
-        <h2 className="info-bone-name-zh">{selectedExtra.nameZh}</h2>
-        <p className="info-bone-name-en">{selectedExtra.nameEn}</p>
+        <h2 className="info-bone-name-zh">{isZh ? selectedExtra.nameZh : selectedExtra.nameEn}</h2>
+        <p className="info-bone-name-en">{isZh ? selectedExtra.nameEn : selectedExtra.nameZh}</p>
         {selectedExtra.fma && (
           <p className="info-bone-name-latin">FMA · {selectedExtra.fma}</p>
         )}
         <div className="info-section">
-          <h4>位置与功能</h4>
-          <p>{selectedExtra.descriptionZh}</p>
+          <h4>{isZh ? '位置与功能' : 'Description'}</h4>
+          <p>{isZh ? selectedExtra.descriptionZh : selectedExtra.descriptionEn}</p>
         </div>
         <div className="info-section">
-          <h4>Description</h4>
-          <p className="info-desc-en">{selectedExtra.descriptionEn}</p>
-        </div>
-        <div className="info-section">
-          <h4>数据来源</h4>
-          <p>BodyParts3D 3.0 © DBCLS（CC BY-SA 2.1 JP），via organui/skeleton-3d。</p>
+          <h4>{isZh ? '数据来源' : 'Source'}</h4>
+          <p>BodyParts3D 3.0 © DBCLS (CC BY-SA 2.1 JP), via organui/skeleton-3d.</p>
         </div>
       </div>
     )
@@ -92,6 +165,7 @@ export default function InfoPanel() {
   const category = bone ? boneCategories.find((c) => c.id === bone.category) : null
   const meta = bone ? getBoneMeta(bone.id) : null
   const fmaId = bone ? getVerifiedFmaId(bone.id) : null
+  const bonePins = bone ? getPinsForBone(bone.id) : []
   const pairedId = bone ? getPairedBoneId(bone.id, ALL_BONE_IDS) : null
   const pairedBone = pairedId ? getBoneById(pairedId) : null
   const estimatedSet = modelMode === 'bp3d' ? EAR_OSSICLE_SET : ESTIMATED_BONE_IDS
@@ -103,14 +177,18 @@ export default function InfoPanel() {
 
   if (!bone) {
     return (
-      <div className={`info-panel ${infoPanelOpen ? 'open' : ''}`}>
+      <div id="skeleton-info-panel" className={`info-panel collapsed ${infoPanelOpen ? 'open' : ''}`}>
         <div className="info-placeholder">
           <div className="info-icon">🦴</div>
-          <h3>点击任意骨骼查看详情</h3>
+          <h3>{isZh ? '点击任意骨骼查看详情' : 'Click any bone for details'}</h3>
           <p>
-            左键旋转 · 滚轮缩放 · 右键平移<br />
-            快捷键 R 重置视角 · Esc 取消选中<br />
-            {modelMode === 'bp3d' ? '精细242 模式：23 块颅骨全部独立可选，含软骨/椎间盘' : '顶部可切换精细242与男女多系统模型'}
+            {isZh ? '左键旋转 · 滚轮缩放 · 右键平移' : 'Left drag rotate · Scroll zoom · Right drag pan'}
+            <br />
+            {isZh ? 'R 重置 · Esc 取消选中 · Cmd/Ctrl+Z 撤销' : 'R reset · Esc deselect · Cmd/Ctrl+Z undo'}
+            <br />
+            {isZh
+              ? (modelMode === 'bp3d' ? '精细242：23 颅骨独立可选，含软骨/椎间盘' : '顶部可切换精细242与男女多系统模型')
+              : (modelMode === 'bp3d' ? 'BP3D 242: all 23 skull bones & cartilage' : 'Switch models at top bar')}
           </p>
         </div>
       </div>
@@ -118,19 +196,19 @@ export default function InfoPanel() {
   }
 
   return (
-    <div className={`info-panel ${infoPanelOpen ? 'open' : ''}`}>
+    <div id="skeleton-info-panel" className={`info-panel ${infoPanelOpen ? 'open' : ''}`}>
       <div className="info-header">
         <span className="info-category-badge">
-          {category?.name || bone.category}
-          {meta?.subGroupName ? ` · ${meta.subGroupName}` : ''}
+          {isZh ? (category?.name || bone.category) : (category?.nameEn || bone.category)}
+          {isZh && meta?.subGroupName ? ` · ${meta.subGroupName}` : ''}
         </span>
         <span className={`info-mesh-badge ${isEstimated ? 'estimated' : 'mesh'}`}>
-          {isEstimated ? '估算定位' : '独立 3D 网格'}
+          {isZh ? (isEstimated ? '估算定位' : '独立 3D 网格') : (isEstimated ? 'Estimated' : '3D Mesh')}
         </span>
       </div>
 
-      <h2 className="info-bone-name-zh">{bone.nameZh}</h2>
-      <p className="info-bone-name-en">{bone.nameEn}</p>
+      <h2 className="info-bone-name-zh">{isZh ? bone.nameZh : bone.nameEn}</h2>
+      <p className="info-bone-name-en">{isZh ? bone.nameEn : bone.nameZh}</p>
       {(meta?.latinName || fmaId) && (
         <p className="info-bone-name-latin" title="Terminologia Anatomica 2 / BodyParts3D FMA">
           {meta?.latinName ? `TA2 · ${meta.latinName}` : ''}
@@ -139,58 +217,88 @@ export default function InfoPanel() {
       )}
 
       <div className="info-actions">
-        <button type="button" className="info-action-btn" onClick={() => focusBone(bone.id)} title="飞向并居中观察该骨骼">
-          定位视角
+        <button type="button" className="info-action-btn" onClick={() => focusBone(bone.id)} title={isZh ? '飞向并居中观察该骨骼' : 'Focus camera on bone'}>
+          {isZh ? '定位视角' : 'Focus'}
         </button>
         <button
           type="button"
           className={`info-action-btn ${isIsolated ? 'active' : ''}`}
           onClick={() => setViewMode(isIsolated ? 'normal' : 'isolate')}
-          title={isIsolated ? '恢复显示全部骨骼' : '仅保留当前骨骼'}
+          title={isZh ? (isIsolated ? '恢复显示全部骨骼' : '仅保留当前骨骼') : 'Isolate selected bone'}
         >
-          {isIsolated ? '退出隔离' : '隔离此骨'}
+          {isZh ? (isIsolated ? '退出隔离' : '隔离此骨') : (isIsolated ? 'Unisolate' : 'Isolate')}
         </button>
         <button
           type="button"
           className={`info-action-btn ${viewMode === 'ghost' ? 'active' : ''}`}
           onClick={() => setViewMode(viewMode === 'ghost' ? 'normal' : 'ghost')}
-          title="半透明虚化周围其他骨骼"
+          title={isZh ? '半透明虚化周围其他骨骼' : 'Ghost surrounding bones'}
         >
-          {viewMode === 'ghost' ? '关闭透视' : '透视周围'}
+          {isZh ? (viewMode === 'ghost' ? '关闭透视' : '透视周围') : (viewMode === 'ghost' ? 'Solid' : 'Ghost')}
         </button>
         <button
           type="button"
           className={`info-action-btn ${showArticulations ? 'active' : ''}`}
           onClick={toggleShowArticulations}
-          title="在 3D 场景中用浅金色联动高亮直接成关节的骨骼"
+          title={isZh ? '浅金色联动高亮直接成关节的骨骼' : 'Highlight articulating neighbors'}
         >
-          {showArticulations ? '关节联动 ✓' : '关节联动'}
+          {isZh ? (showArticulations ? '关节联动 ✓' : '关节联动') : (showArticulations ? 'Joints ✓' : 'Joints')}
+        </button>
+        <button
+          type="button"
+          className="info-action-btn"
+          onClick={() => hideBone(bone.id)}
+          title={isZh ? '隐藏当前骨骼（支持 Ctrl/Cmd+Z 撤销）' : 'Hide bone (Ctrl/Cmd+Z to undo)'}
+        >
+          {isZh ? '隐藏此骨' : 'Hide'}
         </button>
         {pairedBone && (
           <button
             type="button"
             className="info-action-btn"
             onClick={() => focusBone(pairedBone.id)}
-            title={`切换至对侧：${pairedBone.nameZh}`}
+            title={isZh ? `切换至对侧：${pairedBone.nameZh}` : `Switch to ${pairedBone.nameEn}`}
           >
-            对侧：{pairedBone.nameZh.slice(0, 1)}
+            {isZh ? `对侧：${pairedBone.nameZh.slice(0, 1)}` : `Flip ${pairedBone.id.endsWith('_l') ? 'L' : 'R'}`}
           </button>
         )}
       </div>
 
       <div className="info-section">
-        <h4>位置与功能</h4>
-        <p>{bone.descriptionZh}</p>
+        <h4>{isZh ? '位置与功能' : 'Overview'}</h4>
+        <p>{isZh ? bone.descriptionZh : bone.descriptionEn}</p>
       </div>
 
-      {meta?.clinicalNote && (
+      {bonePins.length > 0 && (
+        <div className="info-section">
+          <h4>{isZh ? `3D 骨性标志点 (${bonePins.length})` : `3D Landmark Pins (${bonePins.length})`}</h4>
+          <div className="info-chip-list">
+            {bonePins.map((pin) => (
+              <button
+                key={pin.id}
+                type="button"
+                className="info-link-chip pin-chip"
+                onClick={() => {
+                  if (!showPins) toggleShowPins()
+                  focusBone(bone.id)
+                  setSelectedPinId(pin.id)
+                }}
+              >
+                📍 {isZh ? pin.nameZh : pin.nameEn}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {isZh && meta?.clinicalNote && (
         <div className="info-section info-clinical">
           <h4>临床要点</h4>
           <p>{meta.clinicalNote}</p>
         </div>
       )}
 
-      {meta?.landmarks?.length > 0 && (
+      {isZh && meta?.landmarks?.length > 0 && (
         <div className="info-section">
           <h4>骨性标志</h4>
           <div className="info-chip-list">
@@ -203,7 +311,7 @@ export default function InfoPanel() {
 
       {articulatingBones.length > 0 && (
         <div className="info-section">
-          <h4>相邻关节骨 ({articulatingBones.length})</h4>
+          <h4>{isZh ? `相邻关节骨 (${articulatingBones.length})` : `Articulating Bones (${articulatingBones.length})`}</h4>
           <div className="info-chip-list">
             {articulatingBones.map((nb) => (
               <button
@@ -213,21 +321,23 @@ export default function InfoPanel() {
                 onClick={() => focusBone(nb.id)}
                 title={`${nb.nameEn} (${nb.id})`}
               >
-                {nb.nameZh}
+                {isZh ? nb.nameZh : nb.nameEn}
               </button>
             ))}
           </div>
         </div>
       )}
 
-      <div className="info-section">
-        <h4>Description</h4>
-        <p className="info-desc-en">{bone.descriptionEn}</p>
-      </div>
+      {isZh && (
+        <div className="info-section">
+          <h4>Description</h4>
+          <p className="info-desc-en">{bone.descriptionEn}</p>
+        </div>
+      )}
 
       {meta?.aliases?.length > 0 && (
         <div className="info-section">
-          <h4>常用别名 / 缩写</h4>
+          <h4>{isZh ? '常用别名 / 缩写' : 'Aliases / Abbreviations'}</h4>
           <div className="info-chip-list">
             {meta.aliases.map((al) => (
               <span key={al} className="info-tag muted">{al}</span>
@@ -237,8 +347,8 @@ export default function InfoPanel() {
       )}
 
       <div className="info-section">
-        <h4>所属分类与编号</h4>
-        <p>{category?.name} ({category?.nameEn}) · 共 {category?.count} 块</p>
+        <h4>{isZh ? '所属分类与编号' : 'Category & ID'}</h4>
+        <p>{isZh ? `${category?.name} (${category?.nameEn}) · 共 ${category?.count} 块` : `${category?.nameEn} · ${category?.count} bones`}</p>
         <p className="info-id" style={{ marginTop: 8 }}>{bone.id}</p>
       </div>
     </div>

@@ -1,5 +1,5 @@
-import { Suspense, useRef, useCallback } from 'react'
-import { Canvas } from '@react-three/fiber'
+import { Suspense, useRef, useCallback, useEffect } from 'react'
+import { Canvas, useThree } from '@react-three/fiber'
 import { OrbitControls, ContactShadows, useGLTF, useProgress } from '@react-three/drei'
 import * as THREE from 'three'
 import SkeletonModel from './SkeletonModel'
@@ -9,7 +9,9 @@ import ViewportToolbar from './ViewportToolbar'
 import useStore from '../store/useStore'
 import { getBoneById } from '../data/boneData'
 import { getBoneMeta } from '../data/boneAnatomyMeta'
+import { OSTEOLOGY_PINS } from '../data/osteologyPins'
 import { DEFAULT_CAMERA } from '../utils/meshBoneMap'
+import { decodeViewState } from '../utils/viewStateUrl'
 
 // 仅预加载默认 CT 模型（3.25 MiB），其余三套模型按需懒加载
 useGLTF.preload('/models/ct_derived_human_skeleton.glb', false, true)
@@ -41,6 +43,73 @@ function LoadingOverlay({ locale = 'zh' }) {
   )
 }
 
+// Canvas 内部桥接：暴露当前相机位姿，并在用户点击导出时同帧渲染 PNG
+function SceneBridge({ controlsRef, poseGetterRef }) {
+  const { gl, scene, camera } = useThree()
+  const captureRequestSeq = useStore((s) => s.captureRequestSeq)
+  const lastSeqRef = useRef(captureRequestSeq)
+
+  useEffect(() => {
+    poseGetterRef.current = () => {
+      const target = controlsRef.current?.target
+      return {
+        position: [camera.position.x, camera.position.y, camera.position.z],
+        target: target ? [target.x, target.y, target.z] : [...DEFAULT_CAMERA.target],
+      }
+    }
+    return () => {
+      poseGetterRef.current = null
+    }
+  }, [camera, controlsRef, poseGetterRef])
+
+  useEffect(() => {
+    if (captureRequestSeq === lastSeqRef.current) return
+    lastSeqRef.current = captureRequestSeq
+    try {
+      gl.render(scene, camera)
+      const dataUrl = gl.domElement.toDataURL('image/png')
+      const a = document.createElement('a')
+      const mode = useStore.getState().modelMode
+      const bone = useStore.getState().selectedBone
+      a.download = `skeleton-anatomy-${mode}${bone ? `-${bone}` : ''}.png`
+      a.href = dataUrl
+      a.click()
+    } catch {
+      // 忽略极端浏览器导出限制
+    }
+  }, [captureRequestSeq, gl, scene, camera])
+
+  return null
+}
+
+function PinDetailBanner({ locale = 'zh' }) {
+  const isZh = locale !== 'en'
+  const selectedPinId = useStore((s) => s.selectedPinId)
+  const setSelectedPinId = useStore((s) => s.setSelectedPinId)
+  const showPins = useStore((s) => s.showPins)
+  if (!showPins || !selectedPinId) return null
+  const pin = OSTEOLOGY_PINS.find((p) => p.id === selectedPinId)
+  if (!pin) return null
+
+  return (
+    <div className="pin-detail-banner" role="status">
+      <div className="pin-detail-head">
+        <strong>📍 {isZh ? pin.nameZh : pin.nameEn}</strong>
+        <span className="pin-detail-sub">{isZh ? pin.nameEn : pin.nameZh}</span>
+        <button
+          type="button"
+          className="pin-detail-close"
+          onClick={() => setSelectedPinId(null)}
+          aria-label={isZh ? '关闭标志详情' : 'Close landmark note'}
+        >
+          ✕
+        </button>
+      </div>
+      <p>{isZh ? pin.descZh : pin.descEn}</p>
+    </div>
+  )
+}
+
 /**
  * 可独立嵌入的 3D 人体解剖浏览组件（支持 CT 183 / 精细 BP3D 242 / 多系统男/女模型）
  */
@@ -54,6 +123,7 @@ export default function SkeletonViewer({
   const selectBone = useStore((s) => s.selectBone)
   const selectExtra = useStore((s) => s.selectExtra)
   const selectMultiPart = useStore((s) => s.selectMultiPart)
+  const applyViewSnapshot = useStore((s) => s.applyViewSnapshot)
   const theme = useStore((s) => s.theme)
   const quizMode = useStore((s) => s.quizMode)
   const quizModeType = useStore((s) => s.quizModeType)
@@ -62,6 +132,18 @@ export default function SkeletonViewer({
   const controlsRef = useRef()
   const wrapperRef = useRef()
   const tooltipRef = useRef()
+  const poseGetterRef = useRef(null)
+  const hydratedUrlRef = useRef(false)
+
+  // 挂载时从分享 URL 安全恢复视图快照（只执行一次）
+  useEffect(() => {
+    if (hydratedUrlRef.current || typeof window === 'undefined') return
+    hydratedUrlRef.current = true
+    const snapshot = decodeViewState(window.location.search)
+    if (snapshot) {
+      applyViewSnapshot(snapshot)
+    }
+  }, [applyViewSnapshot])
 
   const isMultiSystem = modelMode === 'male' || modelMode === 'female'
   const hideTooltip = quizMode && (quizModeType === 'identify' || quizModeType === 'relation') && !quizResult
@@ -168,6 +250,7 @@ export default function SkeletonViewer({
             />
           )}
           <CameraController controlsRef={controlsRef} />
+          <SceneBridge controlsRef={controlsRef} poseGetterRef={poseGetterRef} />
           {!inventoryMode && (
             <ContactShadows
               position={[0, -1.92, 0]}
@@ -216,8 +299,9 @@ export default function SkeletonViewer({
       </div>
 
       <LoadingOverlay locale={locale} />
+      <PinDetailBanner locale={locale} />
 
-      {showToolbar && <ViewportToolbar locale={locale} />}
+      {showToolbar && <ViewportToolbar locale={locale} poseGetterRef={poseGetterRef} />}
     </div>
   )
 }

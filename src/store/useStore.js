@@ -7,6 +7,7 @@ import {
 } from '../data/boneAnatomyMeta.js'
 import { DEFAULT_CAMERA, MESH_BACKED_BONE_IDS } from '../utils/meshBoneMap.js'
 import { INVENTORY_CAMERA } from '../utils/inventoryLayout.js'
+import { getDueBoneIds, gradeSrsCard, migrateWrongListToSrs } from '../utils/srsEngine.js'
 
 const hasStorage = typeof localStorage !== 'undefined'
 
@@ -51,9 +52,34 @@ function loadWrongList() {
   }
 }
 
+function loadSrsMap(wrongList) {
+  try {
+    const parsed = JSON.parse(readStorage('quizSrsMap', '{}'))
+    const safe = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {}
+    return migrateWrongListToSrs(safe, wrongList)
+  } catch {
+    return migrateWrongListToSrs({}, wrongList)
+  }
+}
+
+function loadSavedViews() {
+  try {
+    const parsed = JSON.parse(readStorage('savedViews', '[]'))
+    return Array.isArray(parsed)
+      ? parsed.filter((v) => v && typeof v.id === 'string' && typeof v.name === 'string' && v.snapshot)
+      : []
+  } catch {
+    return []
+  }
+}
+
 const savedScore = loadSavedScore()
 const savedWrongList = loadWrongList()
+const savedSrsMap = loadSrsMap(savedWrongList)
+const savedViewsList = loadSavedViews()
+
 const DEFAULT_CLIP_PLANE = { axis: 'none', position: 0.5, invert: false }
+const MAX_HISTORY = 40
 
 const DEFAULT_SYSTEM_STATES = {
   skin: { visible: true, opacity: 0.16 },
@@ -62,6 +88,24 @@ const DEFAULT_SYSTEM_STATES = {
   organs: { visible: true, opacity: 0.95 },
   vessels: { visible: true, opacity: 0.9 },
   nerves: { visible: true, opacity: 0.95 },
+}
+
+function captureHistoryEntry(state) {
+  return {
+    viewMode: state.viewMode,
+    explodeFactor: state.explodeFactor,
+    clipPlane: { ...state.clipPlane },
+    hiddenCategories: [...state.hiddenCategories],
+    hiddenBoneIds: [...state.hiddenBoneIds],
+    hiddenMultiKeys: [...state.hiddenMultiKeys],
+    showCartilage: state.showCartilage,
+  }
+}
+
+function pushHistory(state) {
+  const past = [...state.historyPast, captureHistoryEntry(state)]
+  if (past.length > MAX_HISTORY) past.splice(0, past.length - MAX_HISTORY)
+  return { historyPast: past, historyFuture: [] }
 }
 
 function shuffle(arr) {
@@ -73,25 +117,34 @@ function shuffle(arr) {
   return copy
 }
 
-// 根据测验模式与范围筛选候选骨骼
-export function getQuizPool(scope = 'mesh', wrongList = [], modeType = 'identify') {
+// 根据测验模式与范围筛选候选骨骼（支持 due 间隔重复待复习队列）
+export function getQuizPool(scope = 'mesh', wrongList = [], modeType = 'identify', srsMap = {}) {
   if (modeType === 'clinical') {
     const clinicalSet = new Set(CLINICAL_QUIZ_BONE_IDS)
     const base = scope === 'wrong'
       ? bones.filter((b) => wrongList.includes(b.id) && clinicalSet.has(b.id))
-      : bones.filter((b) => clinicalSet.has(b.id))
+      : scope === 'due'
+        ? bones.filter((b) => getDueBoneIds(srsMap).includes(b.id) && clinicalSet.has(b.id))
+        : bones.filter((b) => clinicalSet.has(b.id))
     return base.length ? base : bones.filter((b) => clinicalSet.has(b.id))
   }
   if (modeType === 'relation') {
     const relSet = new Set(RELATION_QUIZ_BONE_IDS)
+    const dueSet = new Set(getDueBoneIds(srsMap))
     const scoped = scope === 'wrong'
       ? bones.filter((b) => wrongList.includes(b.id) && relSet.has(b.id))
-      : scope === 'all'
-        ? bones.filter((b) => relSet.has(b.id))
-        : scope === 'mesh'
-          ? bones.filter((b) => MESH_BACKED_BONE_IDS.has(b.id) && relSet.has(b.id))
-          : getBonesByCategory(scope).filter((b) => relSet.has(b.id))
+      : scope === 'due'
+        ? bones.filter((b) => dueSet.has(b.id) && relSet.has(b.id))
+        : scope === 'all'
+          ? bones.filter((b) => relSet.has(b.id))
+          : scope === 'mesh'
+            ? bones.filter((b) => MESH_BACKED_BONE_IDS.has(b.id) && relSet.has(b.id))
+            : getBonesByCategory(scope).filter((b) => relSet.has(b.id))
     return scoped.length ? scoped : bones.filter((b) => relSet.has(b.id))
+  }
+  if (scope === 'due') {
+    const dueSet = new Set(getDueBoneIds(srsMap))
+    return bones.filter((b) => dueSet.has(b.id))
   }
   if (scope === 'wrong') {
     const set = new Set(wrongList)
@@ -102,9 +155,9 @@ export function getQuizPool(scope = 'mesh', wrongList = [], modeType = 'identify
   return getBonesByCategory(scope)
 }
 
-function pickQuizBoneId(scope = 'mesh', excludeId = null, wrongList = [], modeType = 'identify') {
-  let pool = getQuizPool(scope, wrongList, modeType)
-  if (pool.length === 0) pool = getQuizPool('mesh', [], modeType)
+function pickQuizBoneId(scope = 'mesh', excludeId = null, wrongList = [], modeType = 'identify', srsMap = {}) {
+  let pool = getQuizPool(scope, wrongList, modeType, srsMap)
+  if (pool.length === 0) pool = getQuizPool('mesh', [], modeType, srsMap)
   if (pool.length === 0) return bones[0].id
   if (pool.length === 1) return pool[0].id
   let picked = pool[Math.floor(Math.random() * pool.length)].id
@@ -116,12 +169,11 @@ function pickQuizBoneId(scope = 'mesh', excludeId = null, wrongList = [], modeTy
   return picked
 }
 
-// 为四模式测验构建选项与标准答案 ID
-export function buildQuizRound(targetId, scope = 'mesh', wrongList = [], modeType = 'identify') {
+export function buildQuizRound(targetId, scope = 'mesh', wrongList = [], modeType = 'identify', srsMap = {}) {
   if (modeType === 'relation') {
     const neighbors = getArticulatingBoneIds(targetId)
     if (neighbors.length === 0) {
-      return { correctOptionId: targetId, options: buildQuizOptions(targetId, scope, wrongList) }
+      return { correctOptionId: targetId, options: buildQuizOptions(targetId, scope, wrongList, srsMap) }
     }
     const answerId = neighbors[Math.floor(Math.random() * neighbors.length)]
     const neighborSet = new Set([targetId, ...neighbors])
@@ -141,14 +193,15 @@ export function buildQuizRound(targetId, scope = 'mesh', wrongList = [], modeTyp
     const distractors = [...sameCat, ...otherCat].slice(0, 3)
     return { correctOptionId: targetId, options: shuffle([targetId, ...distractors]) }
   }
-  return { correctOptionId: targetId, options: buildQuizOptions(targetId, scope, wrongList) }
+  return { correctOptionId: targetId, options: buildQuizOptions(targetId, scope, wrongList, srsMap) }
 }
 
-// 生成四选一选项（尽量从同分类抽干扰项）
-export function buildQuizOptions(targetId, scope = 'mesh', wrongList = []) {
+export function buildQuizOptions(targetId, scope = 'mesh', wrongList = [], srsMap = {}) {
   const target = bones.find((b) => b.id === targetId)
   if (!target) return []
-  const basePool = scope === 'wrong' ? getQuizPool('mesh') : getQuizPool(scope, wrongList, 'identify')
+  const basePool = scope === 'wrong' || scope === 'due'
+    ? getQuizPool('mesh')
+    : getQuizPool(scope, wrongList, 'identify', srsMap)
   const sameCategory = basePool.filter((b) => b.id !== targetId && b.category === target.category)
   const fallbackPool = basePool.filter((b) => b.id !== targetId && b.category !== target.category)
   const globalFallback = bones.filter((b) => b.id !== targetId && !basePool.some((p) => p.id === b.id))
@@ -185,13 +238,27 @@ const useStore = create((set, get) => ({
   activeCategory: 'all',
   sidebarViewMode: 'flat', // 'flat' | 'tree'
 
-  // 视图控制（参考 organui/skeleton-3d、ashemag/human-atlas、open-anatomy-atlas）
+  // 3D 骨性标志大头针（Landmark Pins）
+  showPins: false,
+  selectedPinId: null,
+
+  // 视图控制与虚拟解剖逐层隐藏
   viewMode: 'normal', // 'normal' | 'ghost' | 'isolate'
   explodeFactor: 0, // 0 ~ 1
   inventoryMode: false, // 无重叠陈列视图
   showArticulations: true, // 选中骨骼时联动高亮相邻关节骨
   clipPlane: DEFAULT_CLIP_PLANE,
   hiddenCategories: [],
+  hiddenBoneIds: [],
+  hiddenMultiKeys: [],
+
+  // 撤销/重做栈
+  historyPast: [],
+  historyFuture: [],
+
+  // 本地收藏视图（书签/导览）与截图触发器
+  savedViews: savedViewsList,
+  captureRequestSeq: 0,
 
   // 相机飞行动画
   flyToTarget: null,
@@ -215,11 +282,11 @@ const useStore = create((set, get) => ({
   toggleInfoPanel: () => set((s) => ({ infoPanelOpen: !s.infoPanelOpen, sidebarOpen: false })),
   closePanels: () => set({ sidebarOpen: false, infoPanelOpen: false }),
 
-  // 四模式测验（identify / find / relation / clinical）
+  // 四模式测验 + SRS 间隔重复
   quizMode: false,
   quizModeType: 'identify',
   quizInputMode: 'choice', // 'choice' | 'text'
-  quizScope: 'mesh', // 'mesh' | 'all' | 'wrong' | categoryId
+  quizScope: 'mesh', // 'mesh' | 'all' | 'wrong' | 'due' | categoryId
   quizBone: null,
   quizCorrectOptionId: null,
   quizOptions: [],
@@ -227,6 +294,7 @@ const useStore = create((set, get) => ({
   quizResult: null, // 'correct' | 'wrong' | null
   quizWrongBone: null,
   quizWrongList: savedWrongList,
+  quizSrsMap: savedSrsMap,
   quizStreak: 0,
   quizScore: savedScore,
 
@@ -238,6 +306,7 @@ const useStore = create((set, get) => ({
       selectedBone: null,
       selectedExtra: null,
       selectedMultiPart: null,
+      selectedPinId: null,
       hoveredBone: null,
       hoveredLabel: null,
       multiParts: isMulti ? state.multiParts : [],
@@ -246,6 +315,10 @@ const useStore = create((set, get) => ({
       explodeFactor: 0,
       inventoryMode: false,
       clipPlane: DEFAULT_CLIP_PLANE,
+      hiddenBoneIds: [],
+      hiddenMultiKeys: [],
+      historyPast: [],
+      historyFuture: [],
       quizMode: isMulti ? false : state.quizMode,
       quizBone: isMulti ? null : state.quizBone,
       quizResult: isMulti ? null : state.quizResult,
@@ -253,10 +326,13 @@ const useStore = create((set, get) => ({
       cameraPreset: { ...DEFAULT_CAMERA, id: 'anterior', key: ++presetCounter },
     }
   }),
-  toggleShowCartilage: () => set((s) => ({ showCartilage: !s.showCartilage })),
+  toggleShowCartilage: () => set((s) => ({ ...pushHistory(s), showCartilage: !s.showCartilage })),
+  toggleShowPins: () => set((s) => ({ showPins: !s.showPins, selectedPinId: s.showPins ? null : s.selectedPinId })),
+  setSelectedPinId: (id) => set((s) => ({ selectedPinId: s.selectedPinId === id ? null : id })),
   selectExtra: (extra) => set((state) => ({
     selectedExtra: state.selectedExtra?.id === extra?.id ? null : extra,
     selectedBone: null,
+    selectedPinId: null,
   })),
   toggleSystemVisibility: (sysId) => set((state) => ({
     systemStates: {
@@ -287,6 +363,7 @@ const useStore = create((set, get) => ({
     return {
       selectedBone: nextId,
       selectedExtra: nextId ? null : state.selectedExtra,
+      selectedPinId: null,
       viewMode: nextId === null && state.viewMode === 'isolate' ? 'normal' : state.viewMode,
     }
   }),
@@ -296,12 +373,14 @@ const useStore = create((set, get) => ({
       return {
         selectedBone: null,
         selectedExtra: null,
+        selectedPinId: null,
         viewMode: state.viewMode === 'isolate' ? 'normal' : state.viewMode,
       }
     }
     return {
       selectedBone: id,
       selectedExtra: null,
+      selectedPinId: null,
       flyToTarget: state.inventoryMode ? null : id,
       cameraPreset: null,
     }
@@ -310,30 +389,138 @@ const useStore = create((set, get) => ({
   focusBone: (id) => set({
     selectedBone: id,
     selectedExtra: null,
+    selectedPinId: null,
     inventoryMode: false,
     flyToTarget: id,
     cameraPreset: null,
   }),
+
+  // 逐层剥离：隐藏当前选中的骨骼或多系统结构（支持撤销/重做）
+  hideBone: (boneId) => set((state) => {
+    if (!boneId || state.hiddenBoneIds.includes(boneId)) return state
+    return {
+      ...pushHistory(state),
+      hiddenBoneIds: [...state.hiddenBoneIds, boneId],
+      selectedBone: state.selectedBone === boneId ? null : state.selectedBone,
+      selectedPinId: null,
+      viewMode: state.selectedBone === boneId && state.viewMode === 'isolate' ? 'normal' : state.viewMode,
+    }
+  }),
+  hideMultiPart: (key) => set((state) => {
+    if (!key || state.hiddenMultiKeys.includes(key)) return state
+    return {
+      ...pushHistory(state),
+      hiddenMultiKeys: [...state.hiddenMultiKeys, key],
+      selectedMultiPart: state.selectedMultiPart?.key === key ? null : state.selectedMultiPart,
+    }
+  }),
+  unhideAll: () => set((state) => {
+    if (state.hiddenBoneIds.length === 0 && state.hiddenMultiKeys.length === 0 && state.hiddenCategories.length === 0) {
+      return state
+    }
+    return {
+      ...pushHistory(state),
+      hiddenBoneIds: [],
+      hiddenMultiKeys: [],
+      hiddenCategories: [],
+    }
+  }),
+  undoViewAction: () => set((state) => {
+    if (state.historyPast.length === 0) return state
+    const previous = state.historyPast[state.historyPast.length - 1]
+    const current = captureHistoryEntry(state)
+    return {
+      ...previous,
+      historyPast: state.historyPast.slice(0, -1),
+      historyFuture: [current, ...state.historyFuture].slice(0, MAX_HISTORY),
+    }
+  }),
+  redoViewAction: () => set((state) => {
+    if (state.historyFuture.length === 0) return state
+    const next = state.historyFuture[0]
+    const current = captureHistoryEntry(state)
+    return {
+      ...next,
+      historyPast: [...state.historyPast, current].slice(-MAX_HISTORY),
+      historyFuture: state.historyFuture.slice(1),
+    }
+  }),
+
+  // 本地书签/导览
+  saveViewBookmark: (name, snapshot) => set((state) => {
+    const trimmed = (name || '').trim()
+    if (!trimmed || !snapshot) return state
+    const entry = {
+      id: `v_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      name: trimmed.slice(0, 40),
+      createdAt: Date.now(),
+      snapshot,
+    }
+    const next = [entry, ...state.savedViews].slice(0, 24)
+    writeStorage('savedViews', JSON.stringify(next))
+    return { savedViews: next }
+  }),
+  deleteViewBookmark: (id) => set((state) => {
+    const next = state.savedViews.filter((v) => v.id !== id)
+    writeStorage('savedViews', JSON.stringify(next))
+    return { savedViews: next }
+  }),
+  applyViewSnapshot: (snapshot) => set((state) => {
+    if (!snapshot || typeof snapshot !== 'object') return state
+    const nextMode = snapshot.modelMode || state.modelMode
+    const patch = {
+      modelMode: nextMode,
+      selectedBone: snapshot.selectedBone ?? null,
+      selectedExtra: null,
+      selectedMultiPart: null,
+      selectedPinId: null,
+      viewMode: snapshot.viewMode || 'normal',
+      hiddenCategories: Array.isArray(snapshot.hiddenCategories) ? snapshot.hiddenCategories : [],
+      hiddenBoneIds: Array.isArray(snapshot.hiddenBoneIds) ? snapshot.hiddenBoneIds : [],
+      hiddenMultiKeys: Array.isArray(snapshot.hiddenMultiKeys) ? snapshot.hiddenMultiKeys : [],
+      clipPlane: snapshot.clipPlane ? { ...DEFAULT_CLIP_PLANE, ...snapshot.clipPlane } : DEFAULT_CLIP_PLANE,
+      explodeFactor: typeof snapshot.explodeFactor === 'number' ? Math.max(0, Math.min(1, snapshot.explodeFactor)) : 0,
+      inventoryMode: Boolean(snapshot.inventoryMode),
+      showPins: typeof snapshot.showPins === 'boolean' ? snapshot.showPins : state.showPins,
+      showCartilage: typeof snapshot.showCartilage === 'boolean' ? snapshot.showCartilage : state.showCartilage,
+      flyToTarget: null,
+    }
+    if (snapshot.camera?.position && snapshot.camera?.target) {
+      patch.cameraPreset = {
+        id: 'snapshot',
+        position: snapshot.camera.position,
+        target: snapshot.camera.target,
+        key: ++presetCounter,
+      }
+    }
+    return patch
+  }),
+  requestCapture: () => set((s) => ({ captureRequestSeq: s.captureRequestSeq + 1 })),
 
   clearFlyTarget: () => set({ flyToTarget: null }),
   flyToPreset: (preset) => set({
     flyToTarget: null,
     cameraPreset: { ...preset, key: ++presetCounter },
   }),
-  resetView: () => set({
+  resetView: () => set((state) => ({
+    ...pushHistory(state),
     flyToTarget: null,
     explodeFactor: 0,
     inventoryMode: false,
     clipPlane: DEFAULT_CLIP_PLANE,
     viewMode: 'normal',
     hiddenCategories: [],
+    hiddenBoneIds: [],
+    hiddenMultiKeys: [],
+    selectedPinId: null,
     cameraPreset: { ...DEFAULT_CAMERA, id: 'reset', key: ++presetCounter },
-  }),
+  })),
   clearCameraPreset: () => set({ cameraPreset: null }),
 
   setViewMode: (mode) => set((state) => {
     if (mode === 'isolate' && !state.selectedBone) return state
-    return { viewMode: mode }
+    if (mode === state.viewMode) return state
+    return { ...pushHistory(state), viewMode: mode }
   }),
   setExplodeFactor: (value) => set({
     explodeFactor: Math.max(0, Math.min(1, value)),
@@ -359,12 +546,13 @@ const useStore = create((set, get) => ({
   toggleCategoryVisibility: (catId) => set((state) => {
     const exists = state.hiddenCategories.includes(catId)
     return {
+      ...pushHistory(state),
       hiddenCategories: exists
         ? state.hiddenCategories.filter((c) => c !== catId)
         : [...state.hiddenCategories, catId],
     }
   }),
-  showAllCategories: () => set({ hiddenCategories: [] }),
+  showAllCategories: () => set((state) => ({ ...pushHistory(state), hiddenCategories: [] })),
 
   setHovered: (id) => set((state) => (state.hoveredBone === id ? state : { hoveredBone: id })),
   setSearch: (q) => set({ searchQuery: q }),
@@ -373,10 +561,13 @@ const useStore = create((set, get) => ({
 
   // 测验控制
   startQuiz: (initialBoneId = null) => {
-    const { quizScope, quizModeType, quizWrongList } = get()
-    const effectiveScope = quizScope === 'wrong' && quizWrongList.length === 0 ? 'mesh' : quizScope
-    const boneId = initialBoneId || pickQuizBoneId(effectiveScope, null, quizWrongList, quizModeType)
-    const round = buildQuizRound(boneId, effectiveScope, quizWrongList, quizModeType)
+    const { quizScope, quizModeType, quizWrongList, quizSrsMap } = get()
+    const dueCount = getDueBoneIds(quizSrsMap).length
+    const effectiveScope = (quizScope === 'wrong' && quizWrongList.length === 0) || (quizScope === 'due' && dueCount === 0)
+      ? 'mesh'
+      : quizScope
+    const boneId = initialBoneId || pickQuizBoneId(effectiveScope, null, quizWrongList, quizModeType, quizSrsMap)
+    const round = buildQuizRound(boneId, effectiveScope, quizWrongList, quizModeType, quizSrsMap)
     set({
       quizMode: true,
       quizScope: effectiveScope,
@@ -405,9 +596,9 @@ const useStore = create((set, get) => ({
     quizWrongBone: null,
   }),
   setQuizModeType: (modeType) => {
-    const { quizScope, quizBone, quizWrongList } = get()
-    const boneId = pickQuizBoneId(quizScope, quizBone, quizWrongList, modeType)
-    const round = buildQuizRound(boneId, quizScope, quizWrongList, modeType)
+    const { quizScope, quizBone, quizWrongList, quizSrsMap } = get()
+    const boneId = pickQuizBoneId(quizScope, quizBone, quizWrongList, modeType, quizSrsMap)
+    const round = buildQuizRound(boneId, quizScope, quizWrongList, modeType, quizSrsMap)
     set({
       quizModeType: modeType,
       quizBone: boneId,
@@ -426,10 +617,13 @@ const useStore = create((set, get) => ({
   },
   setQuizInputMode: (inputMode) => set({ quizInputMode: inputMode }),
   setQuizScope: (scope) => {
-    const { quizModeType, quizWrongList } = get()
-    const effectiveScope = scope === 'wrong' && quizWrongList.length === 0 ? 'mesh' : scope
-    const boneId = pickQuizBoneId(effectiveScope, null, quizWrongList, quizModeType)
-    const round = buildQuizRound(boneId, effectiveScope, quizWrongList, quizModeType)
+    const { quizModeType, quizWrongList, quizSrsMap } = get()
+    const dueCount = getDueBoneIds(quizSrsMap).length
+    const effectiveScope = (scope === 'wrong' && quizWrongList.length === 0) || (scope === 'due' && dueCount === 0)
+      ? 'mesh'
+      : scope
+    const boneId = pickQuizBoneId(effectiveScope, null, quizWrongList, quizModeType, quizSrsMap)
+    const round = buildQuizRound(boneId, effectiveScope, quizWrongList, quizModeType, quizSrsMap)
     set({
       quizScope: effectiveScope,
       quizBone: boneId,
@@ -443,10 +637,13 @@ const useStore = create((set, get) => ({
     })
   },
   nextQuizBone: () => {
-    const { quizScope, quizBone, quizModeType, quizWrongList } = get()
-    const effectiveScope = quizScope === 'wrong' && quizWrongList.length === 0 ? 'mesh' : quizScope
-    const boneId = pickQuizBoneId(effectiveScope, quizBone, quizWrongList, quizModeType)
-    const round = buildQuizRound(boneId, effectiveScope, quizWrongList, quizModeType)
+    const { quizScope, quizBone, quizModeType, quizWrongList, quizSrsMap } = get()
+    const dueCount = getDueBoneIds(quizSrsMap).length
+    const effectiveScope = (quizScope === 'wrong' && quizWrongList.length === 0) || (quizScope === 'due' && dueCount === 0)
+      ? 'mesh'
+      : quizScope
+    const boneId = pickQuizBoneId(effectiveScope, quizBone, quizWrongList, quizModeType, quizSrsMap)
+    const round = buildQuizRound(boneId, effectiveScope, quizWrongList, quizModeType, quizSrsMap)
     set({
       quizScope: effectiveScope,
       quizBone: boneId,
@@ -461,7 +658,7 @@ const useStore = create((set, get) => ({
   },
   setQuizBone: (id) => set((state) => {
     const round = id
-      ? buildQuizRound(id, state.quizScope, state.quizWrongList, state.quizModeType)
+      ? buildQuizRound(id, state.quizScope, state.quizWrongList, state.quizModeType, state.quizSrsMap)
       : { correctOptionId: null, options: [] }
     return {
       quizBone: id,
@@ -483,6 +680,7 @@ const useStore = create((set, get) => ({
 
     const trackedBone = state.quizBone
     let nextWrongList = state.quizWrongList
+    let nextSrsMap = state.quizSrsMap
     if (trackedBone) {
       if (isCorrect) {
         nextWrongList = state.quizWrongList.filter((id) => id !== trackedBone)
@@ -490,17 +688,41 @@ const useStore = create((set, get) => ({
         nextWrongList = [...state.quizWrongList, trackedBone]
       }
       writeStorage('quizWrongList', JSON.stringify(nextWrongList))
+
+      nextSrsMap = {
+        ...state.quizSrsMap,
+        [trackedBone]: gradeSrsCard(state.quizSrsMap[trackedBone], isCorrect ? 'good' : 'again'),
+      }
+      writeStorage('quizSrsMap', JSON.stringify(nextSrsMap))
     }
 
     return {
       quizResult: isCorrect ? 'correct' : 'wrong',
       quizWrongBone: !isCorrect ? clickedBoneId : null,
       quizWrongList: nextWrongList,
+      quizSrsMap: nextSrsMap,
       quizStreak: isCorrect ? state.quizStreak + 1 : 0,
       quizScore: newScore,
       selectedBone: state.quizBone,
       flyToTarget: state.quizBone,
     }
+  }),
+  gradeQuizCard: (boneId, grade) => set((state) => {
+    if (!boneId) return state
+    const nextSrsMap = {
+      ...state.quizSrsMap,
+      [boneId]: gradeSrsCard(state.quizSrsMap[boneId], grade),
+    }
+    writeStorage('quizSrsMap', JSON.stringify(nextSrsMap))
+    let nextWrongList = state.quizWrongList
+    if (grade === 'again' && !nextWrongList.includes(boneId)) {
+      nextWrongList = [...nextWrongList, boneId]
+      writeStorage('quizWrongList', JSON.stringify(nextWrongList))
+    } else if (grade !== 'again' && nextWrongList.includes(boneId)) {
+      nextWrongList = nextWrongList.filter((id) => id !== boneId)
+      writeStorage('quizWrongList', JSON.stringify(nextWrongList))
+    }
+    return { quizSrsMap: nextSrsMap, quizWrongList: nextWrongList }
   }),
   clearQuizWrongList: () => {
     writeStorage('quizWrongList', '[]')

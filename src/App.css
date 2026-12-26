@@ -416,11 +416,24 @@ body {
 .bone-list-item {
   display: flex;
   flex-direction: column;
+  width: calc(100% - 8px);
+  min-height: 44px;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-left: 3px solid transparent;
+  font: inherit;
+  color: inherit;
   padding: 8px 12px;
   margin: 1px 4px;
   border-radius: 6px;
   cursor: pointer;
   transition: all 0.15s;
+}
+
+.bone-list-item.is-item-hidden {
+  opacity: 0.45;
+  text-decoration: line-through;
 }
 
 .bone-list-item:hover {
@@ -1583,4 +1596,249 @@ body {
     font-size: 12px;
     padding: 5px 10px;
   }
+}
+
+/* ========== 3D 骨性标志详情卡 ========== */
+.pin-detail-banner {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  max-width: min(420px, calc(100% - 28px));
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(20, 20, 37, 0.92);
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(10px);
+  color: var(--text-primary);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+[data-theme="light"] .pin-detail-banner {
+  background: rgba(255, 255, 255, 0.94);
+}
+
+.pin-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.pin-detail-sub {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.pin-detail-close {
+  margin-left: auto;
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  font-size: 13px;
+  padding: 2px 4px;
+}
+
+.pin-chip {
+  border-color: rgba(245, 158, 11, 0.45);
+}
+
+/* ========== 收藏视图与导览浮窗 ========== */
+.bookmark-popover {
+  position: absolute;
+  bottom: 98px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(290px, calc(100% - 28px));
+  max-height: 280px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(20, 20, 37, 0.95);
+  border: 1px solid var(--border-hover);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(10px);
+  z-index: 20;
+}
+
+[data-theme="light"] .bookmark-popover {
+  background: rgba(255, 255, 255, 0.96);
+}
+
+.bookmark-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.bookmark-add-row {
+  display: flex;
+  gap: 6px;
+}
+
+.bookmark-add-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-hover);
+  color: var(--text-primary);
+  font-size: 12px;
+  outline: none;
+}
+
+.bookmark-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  overflow-y: auto;
+  max-height: 170px;
+}
+
+.bookmark-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.bookmark-apply {
+  flex: 1;
+  text-align: left;
+  padding: 5px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-hover);
+  color: var(--text-primary);
+  font-size: 12px;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bookmark-apply:hover {
+  border-color: var(--accent);
+}
+
+.bookmark-del {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  padding: 4px 6px;
+}
+
+.bookmark-del:hover {
+  color: #ef5350;
+}
+
+.bookmark-empty {
+  text-align: center;
+  padding: 12px 0;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* ========== SRS 间隔重复评分与掌握度 ========== */
+.srs-grade-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.srs-grade-btn {
+  padding: 5px 4px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-hover);
+  color: var(--text-secondary);
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.srs-grade-btn.srs-again.active,
+.srs-grade-btn.srs-again:hover {
+  border-color: #ef5350;
+  color: #ef5350;
+}
+
+.srs-grade-btn.srs-hard.active,
+.srs-grade-btn.srs-hard:hover {
+  border-color: #f59e0b;
+  color: #f59e0b;
+}
+
+.srs-grade-btn.srs-good.active,
+.srs-grade-btn.srs-good:hover {
+  border-color: #22c55e;
+  color: #22c55e;
+}
+
+.srs-grade-btn.srs-easy.active,
+.srs-grade-btn.srs-easy:hover {
+  border-color: #38bdf8;
+  color: #38bdf8;
+}
+
+.srs-mastery-panel {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-hover);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.srs-mastery-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.srs-mastery-row {
+  display: grid;
+  grid-template-columns: 56px 1fr 44px;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+}
+
+.srs-mastery-label {
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.srs-mastery-track {
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(148, 163, 184, 0.22);
+  overflow: hidden;
+}
+
+.srs-mastery-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #ff6b35, #ffb088);
+  border-radius: 3px;
+}
+
+.srs-mastery-val {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
 }

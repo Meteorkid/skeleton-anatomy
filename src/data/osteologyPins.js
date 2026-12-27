@@ -463,6 +463,244 @@ export const OSTEOLOGY_PINS = [
       -0.1144
     ],
     "surface": "raycast"
+  },
+  {
+    "id": "clavicle_sternal_l",
+    "boneId": "clavicle_l",
+    "nameZh": "锁骨胸骨端",
+    "nameEn": "Sternal End of Clavicle",
+    "descZh": "与胸骨柄锁骨切迹构成胸锁关节，为上肢与躯干唯一骨性连接。",
+    "descEn": "Forms the sternoclavicular joint with the manubrium—sole bony link of upper limb to axial skeleton.",
+    "pos": [
+      0.1437,
+      5.0962,
+      0.3249
+    ],
+    "surface": "nearest_vertex"
+  },
+  {
+    "id": "clavicle_acromial_l",
+    "boneId": "clavicle_l",
+    "nameZh": "锁骨肩峰端",
+    "nameEn": "Acromial End of Clavicle",
+    "descZh": "扁平外侧端，与肩峰构成肩锁关节，摔倒易致肩锁关节脱位。",
+    "descEn": "Flattened lateral end forming the acromioclavicular joint with the acromion.",
+    "pos": [
+      0.6964,
+      5.2638,
+      0.1092
+    ],
+    "surface": "nearest_vertex"
+  },
+  {
+    "id": "scapula_glenoid_l",
+    "boneId": "scapula_l",
+    "nameZh": "关节盂",
+    "nameEn": "Glenoid Cavity",
+    "descZh": "朝向外侧略向前的梨形浅窝，与肱骨头构成盂肱关节，盂唇加深稳定。",
+    "descEn": "Shallow pear-shaped fossa articulating with the humeral head at the glenohumeral joint.",
+    "pos": [
+      0.8335,
+      5.2207,
+      -0.0457
+    ],
+    "surface": "raycast"
+  },
+  {
+    "id": "scapula_inf_angle_l",
+    "boneId": "scapula_l",
+    "nameZh": "肩胛下角",
+    "nameEn": "Inferior Angle of Scapula",
+    "descZh": "站立双臂下垂时约平对 T7 棘突或第 7 肋间隙，临床背部定位标志。",
+    "descEn": "Aligns roughly with the T7 spinous process or 7th intercostal space when arms rest at the sides.",
+    "pos": [
+      0.3811,
+      4.6117,
+      -0.3227
+    ],
+    "surface": "nearest_vertex"
+  },
+  {
+    "id": "humerus_surg_neck_l",
+    "boneId": "humerus_l",
+    "nameZh": "肱骨外科颈",
+    "nameEn": "Surgical Neck",
+    "descZh": "小结节下方易骨折狭窄处，腋神经与旋肱后动脉紧绕其后外侧。",
+    "descEn": "Narrow fracture-prone region encircled posteriorly by the axillary nerve and posterior circumflex humeral artery.",
+    "pos": [
+      0.8612,
+      4.9062,
+      0.0679
+    ],
+    "surface": "nearest_vertex"
+  },
+  {
+    "id": "humerus_deltoid_tub_l",
+    "boneId": "humerus_l",
+    "nameZh": "三角肌粗隆",
+    "nameEn": "Deltoid Tuberosity",
+    "descZh": "肱骨干中上部外侧 V 形粗糙隆起，为三角肌肌腱止点。",
+    "descEn": "V-shaped lateral roughening on the proximal-mid humeral shaft where deltoid inserts.",
+    "pos": [
+      0.9419,
+      4.5211,
+      0.0256
+    ],
+    "surface": "nearest_vertex"
+  },
+  {
+    "id": "radius_head_l",
+    "boneId": "radius_l",
+    "nameZh": "桡骨头",
+    "nameEn": "Radial Head",
+    "descZh": "圆盘状近端与肱骨小头及尺骨桡切迹相连，实现前臂旋前/旋后。",
+    "descEn": "Discoid proximal end articulating with the capitulum and ulna for pronation/supination.",
+    "pos": [
+      1.1788,
+      3.7147,
+      -0.0686
+    ],
+    "surface": "nearest_vertex"
+  },
+  {
+    "id": "radius_tuberosity_l",
+    "boneId": "radius_l",
+    "nameZh": "桡骨粗隆",
+    "nameEn": "Radial Tuberosity",
+    "descZh": "桡骨颈下方前内侧隆起，肱二头肌肌腱主要止点。",
+    "descEn": "Anteromedial prominence distal to the radial neck; primary insertion of biceps brachii.",
+    "pos": [
+      1.1651,
+      3.5471,
+      -0.0088
+    ],
+    "surface": "nearest_vertex"
+  },
+  {
+    "id": "ulna_styloid_l",
+    "boneId": "ulna_l",
+    "nameZh": "尺骨茎突",
+    "nameEn": "Ulnar Styloid Process",
+    "descZh": "尺骨远端后内侧细小突起，略高于桡骨茎突，三角纤维软骨复合体附着处。",
+    "descEn": "Posteromedial distal projection slightly proximal to radial styloid; TFCC anchor.",
+    "pos": [
+      1.2367,
+      2.7714,
+      0.0494
+    ],
+    "surface": "nearest_vertex"
+  },
+  {
+    "id": "patella_apex_l",
+    "boneId": "patella_l",
+    "nameZh": "髌骨尖",
+    "nameEn": "Apex of Patella",
+    "descZh": "髌骨下端尖突，为髌韧带起点，连接至胫骨粗隆。",
+    "descEn": "Inferior pointed pole serving as the origin of the patellar ligament.",
+    "pos": [
+      0.3081,
+      0.5957,
+      0.1401
+    ],
+    "surface": "raycast"
+  },
+  {
+    "id": "tibia_lat_condyle_l",
+    "boneId": "tibia_l",
+    "nameZh": "胫骨外侧髁",
+    "nameEn": "Lateral Condyle of Tibia",
+    "descZh": "与股骨外侧髁构成膝外侧间室，下方外侧有关节面连腓骨头。",
+    "descEn": "Articulates with lateral femoral condyle; bears facet for the fibular head laterally.",
+    "pos": [
+      0.5161,
+      0.4457,
+      -0.0515
+    ],
+    "surface": "raycast"
+  },
+  {
+    "id": "tibia_med_condyle_l",
+    "boneId": "tibia_l",
+    "nameZh": "胫骨内侧髁",
+    "nameEn": "Medial Condyle of Tibia",
+    "descZh": "较大较凹以承接股骨内侧髁，后缘为半膜肌主要止点。",
+    "descEn": "Larger concave plateau articulating with medial femoral condyle; semimembranosus attachment posteriorly.",
+    "pos": [
+      0.1591,
+      0.4457,
+      -0.08
+    ],
+    "surface": "raycast"
+  },
+  {
+    "id": "calcaneus_tuberosity_l",
+    "boneId": "calcaneus_l",
+    "nameZh": "跟骨结节",
+    "nameEn": "Calcaneal Tuberosity",
+    "descZh": "跟骨后下粗糙突起，后面附着跟腱（Achilles 腱），下面为跖筋膜起点。",
+    "descEn": "Posterior-inferior prominence anchoring the Achilles tendon and plantar fascia.",
+    "pos": [
+      0.184,
+      -1.5362,
+      -0.2993
+    ],
+    "surface": "raycast"
+  },
+  {
+    "id": "mt5_tuberosity_l",
+    "boneId": "mt5_l",
+    "nameZh": "第5跖骨粗隆",
+    "nameEn": "Tuberosity of 5th Metatarsal",
+    "descZh": "足外侧缘近端易触及骨突，腓骨短肌止点；足内翻撕脱及 Jones 骨折高发区。",
+    "descEn": "Palpable lateral base anchoring fibularis brevis; prone to avulsion and Jones fractures.",
+    "pos": [
+      0.3609,
+      -1.704,
+      0.09
+    ],
+    "surface": "nearest_vertex"
+  },
+  {
+    "id": "c7_spinous",
+    "boneId": "c7",
+    "nameZh": "C7 隆椎棘突",
+    "nameEn": "C7 Spinous Process",
+    "descZh": "低头时颈根部最显著骨突，临床脊柱节段计数常用起始标志。",
+    "descEn": "Most prominent spinous process at the base of the neck; classic vertebral counting landmark.",
+    "pos": [
+      0.0208,
+      5.2607,
+      -0.1359
+    ],
+    "surface": "raycast"
+  },
+  {
+    "id": "hip_psis_l",
+    "boneId": "hip_l",
+    "nameZh": "髂后上棘 (PSIS)",
+    "nameEn": "PSIS",
+    "descZh": "对应腰骶部皮肤凹窝（“腰窝”），平对 S2 棘突及硬膜囊下界。",
+    "descEn": "Corresponds to the sacral dimples at the S2 level and lower limit of the dural sac.",
+    "pos": [
+      0.2741,
+      3.0394,
+      -0.2343
+    ],
+    "surface": "raycast"
+  },
+  {
+    "id": "cranium_nasion",
+    "boneId": "frontal",
+    "nameZh": "鼻根点 (Nasion)",
+    "nameEn": "Nasion",
+    "descZh": "额骨与双侧鼻骨交界凹陷处，颅面测量学关键参考点。",
+    "descEn": "Midline depression at the frontonasal suture; key craniometric landmark.",
+    "pos": [
+      0.0889,
+      5.879,
+      0.7757
+    ],
+    "surface": "raycast"
   }
 ]
 

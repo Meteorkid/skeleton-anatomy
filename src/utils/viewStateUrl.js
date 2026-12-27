@@ -141,3 +141,107 @@ export function buildShareUrl(baseHref, state, cameraPose = null) {
     return qs ? `?${qs}` : ''
   }
 }
+
+function sanitizeSnapshot(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const snapshot = {}
+  if (typeof raw.modelMode === 'string' && VALID_MODELS.has(raw.modelMode)) snapshot.modelMode = raw.modelMode
+  if (raw.selectedBone === null || (typeof raw.selectedBone === 'string' && /^[a-z0-9_]+$/i.test(raw.selectedBone))) {
+    snapshot.selectedBone = raw.selectedBone
+  }
+  if (typeof raw.viewMode === 'string' && VALID_VIEW_MODES.has(raw.viewMode)) snapshot.viewMode = raw.viewMode
+  if (Array.isArray(raw.hiddenCategories)) {
+    snapshot.hiddenCategories = raw.hiddenCategories.filter((c) => VALID_CATEGORIES.has(c)).slice(0, 10)
+  }
+  if (Array.isArray(raw.hiddenBoneIds)) {
+    snapshot.hiddenBoneIds = raw.hiddenBoneIds.filter((id) => typeof id === 'string' && /^[a-z0-9_]+$/i.test(id)).slice(0, 210)
+  }
+  if (Array.isArray(raw.hiddenMultiKeys)) {
+    snapshot.hiddenMultiKeys = raw.hiddenMultiKeys.filter((k) => typeof k === 'string').slice(0, 150)
+  }
+  if (raw.clipPlane && typeof raw.clipPlane === 'object' && VALID_AXES.has(raw.clipPlane.axis)) {
+    snapshot.clipPlane = {
+      axis: raw.clipPlane.axis,
+      position: clamp(Number(raw.clipPlane.position), 0.02, 0.98),
+      invert: Boolean(raw.clipPlane.invert),
+    }
+  }
+  if (typeof raw.explodeFactor === 'number' && Number.isFinite(raw.explodeFactor)) {
+    snapshot.explodeFactor = clamp(raw.explodeFactor, 0, 1)
+  }
+  if (typeof raw.inventoryMode === 'boolean') snapshot.inventoryMode = raw.inventoryMode
+  if (typeof raw.showPins === 'boolean') snapshot.showPins = raw.showPins
+  if (typeof raw.showCartilage === 'boolean') snapshot.showCartilage = raw.showCartilage
+  if (
+    raw.camera &&
+    Array.isArray(raw.camera.position) && raw.camera.position.length === 3 &&
+    Array.isArray(raw.camera.target) && raw.camera.target.length === 3 &&
+    raw.camera.position.every((n) => typeof n === 'number' && Number.isFinite(n)) &&
+    raw.camera.target.every((n) => typeof n === 'number' && Number.isFinite(n))
+  ) {
+    snapshot.camera = {
+      position: raw.camera.position.map((v) => clamp(round2(v), -60, 60)),
+      target: raw.camera.target.map((v) => clamp(round2(v), -60, 60)),
+    }
+  }
+  return Object.keys(snapshot).length > 0 ? snapshot : null
+}
+
+// 校验导入的书签导览 JSON 数组
+export function validateBookmarksPayload(raw) {
+  if (!Array.isArray(raw)) return []
+  const out = []
+  for (const item of raw) {
+    if (out.length >= 24) break
+    if (!item || typeof item !== 'object') continue
+    const name = typeof item.name === 'string' ? item.name.trim().slice(0, 40) : ''
+    const snapshot = sanitizeSnapshot(item.snapshot)
+    if (!name || !snapshot) continue
+    out.push({
+      id: typeof item.id === 'string' && item.id.trim()
+        ? item.id.trim().slice(0, 48)
+        : `v_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+      name,
+      createdAt: Number.isFinite(item.createdAt) ? item.createdAt : Date.now(),
+      snapshot,
+    })
+  }
+  return out
+}
+
+// 预置 5 站教学导览路线（点击“加载示范导览”后写入书签，用户可自由删改导出）
+export function buildStarterTourViews(isZh = true) {
+  const now = Date.now()
+  return [
+    {
+      id: 'tour_overview',
+      name: isZh ? '1. 全身概览' : '1. Full Overview',
+      createdAt: now,
+      snapshot: { modelMode: 'ct', selectedBone: null, viewMode: 'normal', showPins: false, camera: { position: [0, 2.5, 11.8], target: [0, 2.2, 0] } },
+    },
+    {
+      id: 'tour_skull_pterion',
+      name: isZh ? '2. 颅骨与翼点' : '2. Skull & Pterion',
+      createdAt: now + 1,
+      snapshot: { modelMode: 'bp3d', selectedBone: 'sphenoid', viewMode: 'ghost', showPins: false, camera: { position: [2.4, 5.9, 1.5], target: [0.05, 5.75, 0.25] } },
+    },
+    {
+      id: 'tour_sternum_thorax',
+      name: isZh ? '3. 胸骨角与胸廓' : '3. Sternal Angle & Thorax',
+      createdAt: now + 2,
+      snapshot: { modelMode: 'ct', selectedBone: 'sternum', viewMode: 'normal', showPins: true, camera: { position: [0.6, 4.9, 3.6], target: [0, 4.7, 0.35] } },
+    },
+    {
+      id: 'tour_pelvis_femur',
+      name: isZh ? '4. 髋臼与股骨颈' : '4. Hip & Femoral Neck',
+      createdAt: now + 3,
+      snapshot: { modelMode: 'ct', selectedBone: 'femur_l', viewMode: 'ghost', showPins: true, camera: { position: [1.8, 2.75, 3.1], target: [0.35, 2.45, 0] } },
+    },
+    {
+      id: 'tour_knee_landmarks',
+      name: isZh ? '5. 膝关节骨性标志' : '5. Knee Landmarks',
+      createdAt: now + 4,
+      snapshot: { modelMode: 'ct', selectedBone: 'tibia_l', viewMode: 'normal', showPins: true, camera: { position: [1.3, 0.55, 2.6], target: [0.35, 0.45, 0] } },
+    },
+  ]
+}

@@ -334,18 +334,18 @@ export default function InfoPanel({ locale = 'zh' }) {
         </div>
       )}
 
-      {isZh && meta?.clinicalNote && (
+      {(isZh ? meta?.clinicalNote : meta?.clinicalNoteEn) && (
         <div className="info-section info-clinical">
-          <h4>临床要点</h4>
-          <p>{meta.clinicalNote}</p>
+          <h4>{isZh ? '临床要点' : 'Clinical Pearl'}</h4>
+          <p>{isZh ? meta.clinicalNote : meta.clinicalNoteEn}</p>
         </div>
       )}
 
-      {isZh && meta?.landmarks?.length > 0 && (
+      {(isZh ? meta?.landmarks?.length > 0 : meta?.landmarksEn?.length > 0) && (
         <div className="info-section">
-          <h4>骨性标志</h4>
+          <h4>{isZh ? '骨性标志' : 'Key Landmarks'}</h4>
           <div className="info-chip-list">
-            {meta.landmarks.map((lm) => (
+            {(isZh ? meta.landmarks : meta.landmarksEn).map((lm) => (
               <span key={lm} className="info-tag">{lm}</span>
             ))}
           </div>

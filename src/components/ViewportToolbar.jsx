@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import useStore from '../store/useStore'
 import { CAMERA_PRESETS } from '../utils/meshBoneMap'
 import { buildShareUrl } from '../utils/viewStateUrl'
@@ -42,6 +42,8 @@ export default function ViewportToolbar({ locale = 'zh', poseGetterRef }) {
   const savedViews = useStore((s) => s.savedViews)
   const saveViewBookmark = useStore((s) => s.saveViewBookmark)
   const deleteViewBookmark = useStore((s) => s.deleteViewBookmark)
+  const importViewBookmarks = useStore((s) => s.importViewBookmarks)
+  const loadStarterTour = useStore((s) => s.loadStarterTour)
   const applyViewSnapshot = useStore((s) => s.applyViewSnapshot)
   const requestCapture = useStore((s) => s.requestCapture)
   const measureMode = useStore((s) => s.measureMode)
@@ -53,6 +55,49 @@ export default function ViewportToolbar({ locale = 'zh', poseGetterRef }) {
   const [shareHint, setShareHint] = useState('')
   const [bookmarkOpen, setBookmarkOpen] = useState(false)
   const [bookmarkName, setBookmarkName] = useState('')
+  const [tourIndex, setTourIndex] = useState(-1)
+  const [bookmarkMsg, setBookmarkMsg] = useState('')
+  const bookmarkFileRef = useRef(null)
+
+  const stepTour = (delta) => {
+    if (savedViews.length === 0) return
+    const nextIdx = tourIndex < 0
+      ? (delta > 0 ? 0 : savedViews.length - 1)
+      : (tourIndex + delta + savedViews.length) % savedViews.length
+    setTourIndex(nextIdx)
+    applyViewSnapshot(savedViews[nextIdx].snapshot)
+  }
+
+  const handleExportBookmarks = () => {
+    const blob = new Blob([JSON.stringify(savedViews, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'skeleton-anatomy-tour.json'
+    a.click()
+    URL.revokeObjectURL(url)
+    setBookmarkMsg(isZh ? `已导出 ${savedViews.length} 站` : `Exported ${savedViews.length}`)
+    setTimeout(() => setBookmarkMsg(''), 2000)
+  }
+
+  const handleImportBookmarks = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    try {
+      const parsed = JSON.parse(await file.text())
+      const count = importViewBookmarks(parsed, 'merge')
+      setTourIndex(-1)
+      setBookmarkMsg(
+        count > 0
+          ? (isZh ? `已导入 ${count} 站` : `Imported ${count}`)
+          : (isZh ? '无有效书签' : 'No valid views')
+      )
+    } catch {
+      setBookmarkMsg(isZh ? 'JSON 解析失败' : 'Invalid JSON')
+    }
+    setTimeout(() => setBookmarkMsg(''), 2200)
+  }
 
   const clipActive = clipPlane.axis !== 'none'
   const isMultiSystem = modelMode === 'male' || modelMode === 'female'
@@ -103,9 +148,53 @@ export default function ViewportToolbar({ locale = 'zh', poseGetterRef }) {
       {bookmarkOpen && (
         <div className="bookmark-popover" role="dialog" aria-label={isZh ? '收藏视图与导览' : 'Saved views'}>
           <div className="bookmark-head">
-            <span>{isZh ? '收藏视图 / 导览' : 'Saved Views'}</span>
-            <button type="button" className="pin-detail-close" onClick={() => setBookmarkOpen(false)} aria-label="Close">✕</button>
+            <span>{isZh ? '收藏视图 / 导览' : 'Saved Views / Tour'}</span>
+            <div className="bookmark-head-actions">
+              <input
+                ref={bookmarkFileRef}
+                type="file"
+                accept="application/json,.json"
+                hidden
+                onChange={handleImportBookmarks}
+              />
+              {savedViews.length > 0 && (
+                <button
+                  type="button"
+                  className="notes-mini-btn"
+                  onClick={handleExportBookmarks}
+                  title={isZh ? '导出导览 JSON' : 'Export tour JSON'}
+                  aria-label={isZh ? '导出导览' : 'Export tour'}
+                >
+                  ↑
+                </button>
+              )}
+              <button
+                type="button"
+                className="notes-mini-btn"
+                onClick={() => bookmarkFileRef.current?.click()}
+                title={isZh ? '导入导览 JSON' : 'Import tour JSON'}
+                aria-label={isZh ? '导入导览' : 'Import tour'}
+              >
+                ↓
+              </button>
+              <button type="button" className="pin-detail-close" onClick={() => setBookmarkOpen(false)} aria-label="Close">✕</button>
+            </div>
           </div>
+          {savedViews.length > 0 && (
+            <div className="bookmark-tour-bar">
+              <button type="button" className="toolbar-btn toolbar-btn-compact" onClick={() => stepTour(-1)} title={isZh ? '上一站' : 'Previous stop'}>
+                ◀
+              </button>
+              <span className="bookmark-tour-step">
+                {tourIndex >= 0 && tourIndex < savedViews.length
+                  ? `${tourIndex + 1}/${savedViews.length} · ${savedViews[tourIndex].name}`
+                  : (isZh ? `共 ${savedViews.length} 站 · 点击开始巡游` : `${savedViews.length} stops · step tour`)}
+              </span>
+              <button type="button" className="toolbar-btn toolbar-btn-compact" onClick={() => stepTour(1)} title={isZh ? '下一站' : 'Next stop'}>
+                ▶
+              </button>
+            </div>
+          )}
           <div className="bookmark-add-row">
             <input
               type="text"
@@ -118,23 +207,33 @@ export default function ViewportToolbar({ locale = 'zh', poseGetterRef }) {
               {isZh ? '保存' : 'Save'}
             </button>
           </div>
+          {bookmarkMsg && <div className="bookmark-msg" role="status">{bookmarkMsg}</div>}
           <div className="bookmark-list">
             {savedViews.length === 0 ? (
-              <div className="bookmark-empty">{isZh ? '暂无收藏视图' : 'No saved views yet'}</div>
+              <div className="bookmark-empty">
+                <p>{isZh ? '暂无收藏视图' : 'No saved views yet'}</p>
+                <button
+                  type="button"
+                  className="toolbar-btn active"
+                  onClick={() => { loadStarterTour(isZh); setTourIndex(0); setBookmarkMsg(isZh ? '已载入 5 站示范导览' : 'Loaded 5-stop tour') }}
+                >
+                  {isZh ? '载入 5 站示范导览' : 'Load 5-stop starter tour'}
+                </button>
+              </div>
             ) : (
-              savedViews.map((v) => (
+              savedViews.map((v, idx) => (
                 <div key={v.id} className="bookmark-item">
                   <button
                     type="button"
-                    className="bookmark-apply"
-                    onClick={() => { applyViewSnapshot(v.snapshot); setBookmarkOpen(false) }}
+                    className={`bookmark-apply ${tourIndex === idx ? 'active' : ''}`}
+                    onClick={() => { setTourIndex(idx); applyViewSnapshot(v.snapshot) }}
                   >
                     {v.name}
                   </button>
                   <button
                     type="button"
                     className="bookmark-del"
-                    onClick={() => deleteViewBookmark(v.id)}
+                    onClick={() => { deleteViewBookmark(v.id); if (tourIndex >= savedViews.length - 1) setTourIndex(-1) }}
                     aria-label={isZh ? '删除书签' : 'Delete bookmark'}
                   >
                     ✕
@@ -271,9 +370,14 @@ export default function ViewportToolbar({ locale = 'zh', poseGetterRef }) {
               </button>
               <button
                 type="button"
-                className={`toolbar-btn ${showPins ? 'active' : ''}`}
+                className={`toolbar-btn ${showPins && modelMode === 'ct' ? 'active' : ''}`}
                 onClick={toggleShowPins}
-                title={isZh ? '显示/隐藏 3D 高频骨性标志大头针（点击看定义）' : 'Toggle 3D osteology landmark pins'}
+                disabled={modelMode !== 'ct'}
+                title={
+                  modelMode !== 'ct'
+                    ? (isZh ? '3D 骨性标志基于 CT 骨骼骨面采样，请切回 CT骨骼 查看' : '3D landmark pins are sampled on the CT model')
+                    : (isZh ? '显示/隐藏 50 处 3D 高频骨性标志大头针（点击看定义）' : 'Toggle 50 3D osteology landmark pins')
+                }
               >
                 {isZh ? '标志' : 'Pins'}
               </button>

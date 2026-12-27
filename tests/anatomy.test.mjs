@@ -25,7 +25,7 @@ import {
 } from '../src/utils/meshBoneMap.js'
 import { computeInventoryGrid } from '../src/utils/inventoryLayout.js'
 import useStore, { buildQuizOptions, buildQuizRound, getQuizPool } from '../src/store/useStore.js'
-import { buildShareUrl, decodeViewState, encodeViewState } from '../src/utils/viewStateUrl.js'
+import { buildShareUrl, buildStarterTourViews, decodeViewState, encodeViewState, validateBookmarksPayload } from '../src/utils/viewStateUrl.js'
 import { getCategoryMastery, getDueBoneIds, gradeSrsCard, migrateWrongListToSrs } from '../src/utils/srsEngine.js'
 import { computeAngleDeg, computeDistanceCm, SCENE_UNITS_TO_CM, validateBoneNotesPayload } from '../src/utils/geometryMeasure.js'
 import { OSTEOLOGY_PINS, getPinsForBone } from '../src/data/osteologyPins.js'
@@ -362,4 +362,50 @@ test('useStore 支持测量模式循环、演示模式、右键菜单与个人�
   st.setBoneNote('femur_l', '')
   st.setBoneNote('humerus_l', '')
   assert.equal(Object.keys(useStore.getState().boneNotes).length, 0)
+})
+
+test('P3: 英文医学临床要点/题干齐备、50 个标志点解剖顺序正确、导览书签校验与标志点测验闭环', () => {
+  // 所有含临床要点的骨骼均有英文临床要点与英文标志；含病例题的均有英文病例题
+  for (const bone of bones) {
+    const meta = BONE_META_MAP[bone.id]
+    if (meta.clinicalNote) assert.ok(meta.clinicalNoteEn.length > 10, `缺少英文临床要点: ${bone.id}`)
+    if (meta.landmarks.length > 0) assert.ok(meta.landmarksEn.length > 0, `缺少英文骨性标志: ${bone.id}`)
+    if (meta.clinicalQuestion) assert.ok(meta.clinicalQuestionEn.length > 10, `缺少英文临床题干: ${bone.id}`)
+  }
+
+  // 50 个标志点全为真实几何采样（raycast / nearest_vertex）且核心解剖顺序正确
+  assert.equal(OSTEOLOGY_PINS.length, 50)
+  for (const p of OSTEOLOGY_PINS) {
+    assert.ok(['raycast', 'nearest_vertex'].includes(p.surface))
+  }
+  const byId = Object.fromEntries(OSTEOLOGY_PINS.map((p) => [p.id, p]))
+  assert.ok(byId.clavicle_sternal_l.pos[0] < byId.clavicle_acromial_l.pos[0])
+  assert.ok(byId.scapula_inf_angle_l.pos[1] < byId.scapula_spine_l.pos[1])
+  assert.ok(byId.hip_psis_l.pos[2] < byId.hip_asis_l.pos[2])
+  assert.ok(byId.tibia_med_condyle_l.pos[0] < byId.tibia_lat_condyle_l.pos[0])
+  assert.ok(byId.radius_head_l.pos[1] > byId.radius_tuberosity_l.pos[1])
+
+  // 导览书签校验与示范导览
+  const starter = buildStarterTourViews(true)
+  assert.equal(starter.length, 5)
+  const validated = validateBookmarksPayload([
+    starter[0],
+    { name: 'bad', snapshot: { modelMode: 'evil' } },
+    { name: '', snapshot: { modelMode: 'ct' } },
+  ])
+  assert.equal(validated.length, 1)
+
+  // 标志点测验模式闭环
+  const st = useStore.getState()
+  st.setQuizModeType('landmark')
+  st.startQuiz()
+  const pinId = useStore.getState().quizPinId
+  assert.ok(pinId)
+  assert.equal(useStore.getState().showPins, true)
+  st.submitLandmarkAttempt(pinId)
+  assert.equal(useStore.getState().quizResult, 'correct')
+  st.nextQuizBone()
+  assert.notEqual(useStore.getState().quizPinId, pinId)
+  st.stopQuiz()
+  st.setQuizModeType('identify')
 })

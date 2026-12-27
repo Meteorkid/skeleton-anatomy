@@ -2132,3 +2132,49 @@ body {
 .quiz-result .quiz-next {
   margin-bottom: 10px;
 }
+
+/* ========== 导览巡游 & 5 模式测验标签 ========== */
+.quiz-mode-tabs {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+}
+
+.bookmark-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.bookmark-tour-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border-radius: 7px;
+  background: var(--surface-hover);
+  border: 1px solid var(--border);
+}
+
+.bookmark-tour-step {
+  flex: 1;
+  font-size: 11px;
+  color: var(--text-secondary);
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.bookmark-apply.active {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.bookmark-msg {
+  font-size: 11px;
+  color: var(--accent);
+}
+
+.bookmark-empty p {
+  margin-bottom: 8px;
+}

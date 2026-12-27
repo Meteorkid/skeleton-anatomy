@@ -200,6 +200,8 @@ export default function SkeletonViewer({
   const quizMode = useStore((s) => s.quizMode)
   const quizModeType = useStore((s) => s.quizModeType)
   const quizResult = useStore((s) => s.quizResult)
+  const multiQuizModeType = useStore((s) => s.multiQuizModeType)
+  const multiQuizResult = useStore((s) => s.multiQuizResult)
   const inventoryMode = useStore((s) => s.inventoryMode)
   const presentMode = useStore((s) => s.presentMode)
   const presentAutoRotate = useStore((s) => s.presentAutoRotate)
@@ -223,7 +225,11 @@ export default function SkeletonViewer({
   }, [applyViewSnapshot])
 
   const isMultiSystem = modelMode === 'male' || modelMode === 'female'
-  const hideTooltip = quizMode && (quizModeType === 'identify' || quizModeType === 'relation' || quizModeType === 'landmark') && !quizResult
+  const hideTooltip = quizMode && (
+    isMultiSystem
+      ? (multiQuizModeType === 'identify' && !multiQuizResult)
+      : ((quizModeType === 'identify' || quizModeType === 'relation' || quizModeType === 'landmark') && !quizResult)
+  )
 
   const handleHoverPointer = useCallback((boneId, clientX, clientY, customLabel = null) => {
     const el = tooltipRef.current
@@ -234,7 +240,13 @@ export default function SkeletonViewer({
       return
     }
     const state = useStore.getState()
-    if (state.quizMode && (state.quizModeType === 'identify' || state.quizModeType === 'relation' || state.quizModeType === 'landmark') && !state.quizResult) {
+    const multi = state.modelMode === 'male' || state.modelMode === 'female'
+    const shouldHide = state.quizMode && (
+      multi
+        ? (state.multiQuizModeType === 'identify' && !state.multiQuizResult)
+        : ((state.quizModeType === 'identify' || state.quizModeType === 'relation' || state.quizModeType === 'landmark') && !state.quizResult)
+    )
+    if (shouldHide) {
       el.style.opacity = '0'
       return
     }

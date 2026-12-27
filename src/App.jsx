@@ -112,8 +112,7 @@ export default function App({ license, locale = 'zh' }) {
             type="button"
             className={`quiz-toggle-btn ${quizMode ? 'active' : ''}`}
             onClick={quizMode ? stopQuiz : () => startQuiz()}
-            disabled={isMultiSystem}
-            title={isMultiSystem ? (isZh ? '骨骼测验仅在 CT骨骼 / 精细242 模式下可用' : 'Quiz is available in CT / BP3D modes') : undefined}
+            title={isMultiSystem ? (isZh ? '开启多系统肌肉/器官/血管/神经互动测验' : 'Start multi-system anatomy quiz') : undefined}
           >
             {quizMode ? (isZh ? '退出测验' : 'Exit quiz') : (isZh ? '开始测验' : 'Start quiz')}
           </button>
@@ -143,7 +142,7 @@ export default function App({ license, locale = 'zh' }) {
         <div className="canvas-container">
           <Canvas3D locale={locale} />
         </div>
-        {quizMode && !isMultiSystem ? <QuizPanel locale={locale} /> : <InfoPanel locale={locale} />}
+        {quizMode ? <QuizPanel locale={locale} /> : <InfoPanel locale={locale} />}
       </div>
       <div
         className={`mobile-overlay ${(sidebarOpen || infoPanelOpen) ? 'visible' : ''}`}

@@ -223,7 +223,7 @@ export function buildStarterTourViews(isZh = true) {
       id: 'tour_skull_pterion',
       name: isZh ? '2. 颅骨与翼点' : '2. Skull & Pterion',
       createdAt: now + 1,
-      snapshot: { modelMode: 'bp3d', selectedBone: 'sphenoid', viewMode: 'ghost', showPins: false, camera: { position: [2.4, 5.9, 1.5], target: [0.05, 5.75, 0.25] } },
+      snapshot: { modelMode: 'bp3d', selectedBone: 'sphenoid', viewMode: 'ghost', showPins: true, camera: { position: [2.4, 5.9, 1.5], target: [0.05, 5.75, 0.25] } },
     },
     {
       id: 'tour_sternum_thorax',

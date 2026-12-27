@@ -196,6 +196,25 @@ function pickQuizPinId(excludeId = null) {
   return picked
 }
 
+function pickMultiQuizRound(parts, systemFilter = 'all', excludeKey = null) {
+  const usable = (Array.isArray(parts) ? parts : []).filter((p) => p && p.system !== 'skin')
+  if (usable.length === 0) return { targetKey: null, options: [] }
+  const scoped = systemFilter && systemFilter !== 'all'
+    ? usable.filter((p) => p.system === systemFilter)
+    : usable
+  const pool = scoped.length > 0 ? scoped : usable
+  let target = pool[Math.floor(Math.random() * pool.length)]
+  let tries = 0
+  while (pool.length > 1 && target.key === excludeKey && tries < 6) {
+    target = pool[Math.floor(Math.random() * pool.length)]
+    tries++
+  }
+  const sameSys = shuffle(usable.filter((p) => p.key !== target.key && p.system === target.system))
+  const otherSys = shuffle(usable.filter((p) => p.key !== target.key && p.system !== target.system))
+  const distractors = [...sameSys, ...otherSys].slice(0, 3).map((p) => p.key)
+  return { targetKey: target.key, options: shuffle([target.key, ...distractors]), targetSystem: target.system }
+}
+
 export function buildQuizRound(targetId, scope = 'mesh', wrongList = [], modeType = 'identify', srsMap = {}) {
   if (modeType === 'relation') {
     const neighbors = getArticulatingBoneIds(targetId)
@@ -336,6 +355,16 @@ const useStore = create((set, get) => ({
   quizStreak: 0,
   quizScore: savedScore,
 
+  // 多系统互动测验（男/女模型：肌肉/器官/血管/神经/骨骼双模式）
+  multiQuizModeType: 'identify', // 'identify' | 'find'
+  multiQuizSystem: 'all', // 'all' | 'skeleton' | 'muscles' | 'organs' | 'vessels' | 'nerves'
+  multiQuizTargetKey: null,
+  multiQuizOptions: [],
+  multiQuizResult: null, // 'correct' | 'wrong' | null
+  multiQuizWrongKey: null,
+  multiQuizScore: { correct: 0, total: 0 },
+  multiQuizStreak: 0,
+
   setModelMode: (mode) => set((state) => {
     if (state.modelMode === mode) return state
     const isMulti = mode === 'male' || mode === 'female'
@@ -360,12 +389,16 @@ const useStore = create((set, get) => ({
       measureMode: 'off',
       measurePoints: [],
       contextMenu: null,
-      quizMode: isMulti ? false : state.quizMode,
-      quizModeType: mode !== 'ct' && state.quizModeType === 'landmark' ? 'identify' : state.quizModeType,
-      quizBone: isMulti ? null : state.quizBone,
-      quizPinId: mode !== 'ct' ? null : state.quizPinId,
-      quizWrongPinId: mode !== 'ct' ? null : state.quizWrongPinId,
-      quizResult: isMulti ? null : state.quizResult,
+      quizMode: false,
+      quizModeType: state.quizModeType,
+      quizBone: null,
+      quizPinId: null,
+      quizWrongPinId: null,
+      quizResult: null,
+      multiQuizTargetKey: null,
+      multiQuizOptions: [],
+      multiQuizResult: null,
+      multiQuizWrongKey: null,
       flyToTarget: null,
       cameraPreset: { ...DEFAULT_CAMERA, id: 'anterior', key: ++presetCounter },
     }
@@ -732,9 +765,31 @@ const useStore = create((set, get) => ({
   setCategory: (c) => set({ activeCategory: c }),
   setSidebarViewMode: (mode) => set({ sidebarViewMode: mode }),
 
-  // 测验控制
+  // 测验控制（支持 CT/BP3D 五模式骨骼测验 + 男/女多系统双模式测验）
   startQuiz: (initialBoneId = null) => {
-    const { quizScope, quizModeType, quizWrongList, quizSrsMap } = get()
+    const st = get()
+    if (st.modelMode === 'male' || st.modelMode === 'female') {
+      const round = pickMultiQuizRound(st.multiParts, st.multiQuizSystem, null)
+      const nextSystems = { ...st.systemStates }
+      if (nextSystems.skin) nextSystems.skin = { ...nextSystems.skin, opacity: Math.min(nextSystems.skin.opacity, 0.12) }
+      if (round.targetSystem && nextSystems[round.targetSystem]) {
+        nextSystems[round.targetSystem] = { ...nextSystems[round.targetSystem], visible: true }
+      }
+      set({
+        quizMode: true,
+        multiQuizTargetKey: round.targetKey,
+        multiQuizOptions: round.options,
+        multiQuizResult: null,
+        multiQuizWrongKey: null,
+        selectedMultiPart: null,
+        systemStates: nextSystems,
+        measureMode: 'off',
+        measurePoints: [],
+        contextMenu: null,
+      })
+      return
+    }
+    const { quizScope, quizModeType, quizWrongList, quizSrsMap } = st
     const dueCount = getDueBoneIds(quizSrsMap).length
     const effectiveScope = (quizScope === 'wrong' && quizWrongList.length === 0) || (quizScope === 'due' && dueCount === 0)
       ? 'mesh'
@@ -804,7 +859,77 @@ const useStore = create((set, get) => ({
     quizAnswer: '',
     quizResult: null,
     quizWrongBone: null,
+    multiQuizTargetKey: null,
+    multiQuizOptions: [],
+    multiQuizResult: null,
+    multiQuizWrongKey: null,
   }),
+  setMultiQuizModeType: (modeType) => {
+    const st = get()
+    const round = pickMultiQuizRound(st.multiParts, st.multiQuizSystem, st.multiQuizTargetKey)
+    const nextSystems = { ...st.systemStates }
+    if (round.targetSystem && nextSystems[round.targetSystem]) {
+      nextSystems[round.targetSystem] = { ...nextSystems[round.targetSystem], visible: true }
+    }
+    set({
+      multiQuizModeType: modeType,
+      multiQuizTargetKey: round.targetKey,
+      multiQuizOptions: round.options,
+      multiQuizResult: null,
+      multiQuizWrongKey: null,
+      selectedMultiPart: null,
+      systemStates: nextSystems,
+    })
+  },
+  setMultiQuizSystem: (sys) => {
+    const st = get()
+    const round = pickMultiQuizRound(st.multiParts, sys, null)
+    const nextSystems = { ...st.systemStates }
+    if (round.targetSystem && nextSystems[round.targetSystem]) {
+      nextSystems[round.targetSystem] = { ...nextSystems[round.targetSystem], visible: true }
+    }
+    set({
+      multiQuizSystem: sys,
+      multiQuizTargetKey: round.targetKey,
+      multiQuizOptions: round.options,
+      multiQuizResult: null,
+      multiQuizWrongKey: null,
+      selectedMultiPart: null,
+      systemStates: nextSystems,
+    })
+  },
+  nextMultiQuizPart: () => {
+    const st = get()
+    const round = pickMultiQuizRound(st.multiParts, st.multiQuizSystem, st.multiQuizTargetKey)
+    const nextSystems = { ...st.systemStates }
+    if (round.targetSystem && nextSystems[round.targetSystem]) {
+      nextSystems[round.targetSystem] = { ...nextSystems[round.targetSystem], visible: true }
+    }
+    set({
+      multiQuizTargetKey: round.targetKey,
+      multiQuizOptions: round.options,
+      multiQuizResult: null,
+      multiQuizWrongKey: null,
+      selectedMultiPart: null,
+      systemStates: nextSystems,
+    })
+  },
+  submitMultiQuizAttempt: (pickedKey) => set((state) => {
+    if (!state.multiQuizTargetKey || state.multiQuizResult) return state
+    const isCorrect = pickedKey === state.multiQuizTargetKey
+    const targetPart = state.multiParts.find((p) => p.key === state.multiQuizTargetKey) || null
+    return {
+      multiQuizResult: isCorrect ? 'correct' : 'wrong',
+      multiQuizWrongKey: isCorrect ? null : pickedKey,
+      multiQuizScore: {
+        correct: state.multiQuizScore.correct + (isCorrect ? 1 : 0),
+        total: state.multiQuizScore.total + 1,
+      },
+      multiQuizStreak: isCorrect ? state.multiQuizStreak + 1 : 0,
+      selectedMultiPart: targetPart,
+    }
+  }),
+  resetMultiQuizScore: () => set({ multiQuizScore: { correct: 0, total: 0 }, multiQuizStreak: 0 }),
   setQuizModeType: (modeType) => {
     const { quizScope, quizBone, quizPinId, quizWrongList, quizSrsMap } = get()
     if (modeType === 'landmark') {

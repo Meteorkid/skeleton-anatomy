@@ -28,7 +28,8 @@ import useStore, { buildQuizOptions, buildQuizRound, getQuizPool } from '../src/
 import { buildShareUrl, buildStarterTourViews, decodeViewState, encodeViewState, validateBookmarksPayload } from '../src/utils/viewStateUrl.js'
 import { getCategoryMastery, getDueBoneIds, gradeSrsCard, migrateWrongListToSrs } from '../src/utils/srsEngine.js'
 import { computeAngleDeg, computeDistanceCm, SCENE_UNITS_TO_CM, validateBoneNotesPayload } from '../src/utils/geometryMeasure.js'
-import { OSTEOLOGY_PINS, getPinsForBone } from '../src/data/osteologyPins.js'
+import { OSTEOLOGY_PINS, getPinsForBone, getPinsForModel } from '../src/data/osteologyPins.js'
+import { BP3D_PIN_POSITIONS } from '../src/data/osteologyPinsBp3d.js'
 import { getNeurovascularLink } from '../src/data/neurovascularLinks.js'
 import { getAttachedBoneIdsForMuscle, getMuscleAttachments } from '../src/data/muscleAttachments.js'
 import {
@@ -437,4 +438,43 @@ test('P4: 肌肉起止点双语映射、左右镜像、跨模型跳转与 region
   st.jumpToSkeletonBone('humerus_l')
   assert.equal(useStore.getState().modelMode, 'ct')
   assert.equal(useStore.getState().selectedBone, 'humerus_l')
+})
+
+test('P5: BP3D 242 专属 50 标志点真实骨面采样与多系统双模式测验闭环', () => {
+  assert.equal(Object.keys(BP3D_PIN_POSITIONS).length, 50)
+  for (const [id, entry] of Object.entries(BP3D_PIN_POSITIONS)) {
+    assert.ok(['raycast', 'nearest_vertex'].includes(entry.surface), `非真实骨面采样: ${id}`)
+    assert.equal(entry.pos.length, 3)
+  }
+  const bp3dPins = getPinsForModel('bp3d')
+  assert.equal(bp3dPins.length, 50)
+  const bp3dById = Object.fromEntries(bp3dPins.map((p) => [p.id, p]))
+  assert.ok(bp3dById.femur_head_l.pos[0] < bp3dById.femur_neck_l.pos[0] && bp3dById.femur_neck_l.pos[0] < bp3dById.femur_gt_l.pos[0])
+  assert.ok(bp3dById.hip_psis_l.pos[2] < bp3dById.hip_asis_l.pos[2])
+  // BP3D 右股骨自动镜像
+  const rightBp3d = getPinsForBone('femur_r', 'bp3d')
+  assert.equal(rightBp3d.find((p) => p.id === 'femur_head_r').pos[0], -bp3dById.femur_head_l.pos[0])
+
+  // 多系统测验排除皮肤并自动显示目标系统
+  const st = useStore.getState()
+  st.setModelMode('male')
+  st.setMultiParts([
+    { key: 'skin', system: 'skin', systemName: '皮肤体表', nameZh: '体表皮肤', nameEn: 'Skin' },
+    { key: 'heart', system: 'organs', systemName: '内脏器官', nameZh: '心脏', nameEn: 'Heart' },
+    { key: 'liver', system: 'organs', systemName: '内脏器官', nameZh: '肝脏', nameEn: 'Liver' },
+    { key: 'deltoid_l', system: 'muscles', systemName: '肌肉系统', nameZh: '左三角肌', nameEn: 'Deltoid (L)' },
+    { key: 'aorta', system: 'vessels', systemName: '血管系统', nameZh: '主动脉', nameEn: 'Aorta' },
+  ])
+  st.setMultiQuizSystem('muscles')
+  st.startQuiz()
+  assert.equal(useStore.getState().quizMode, true)
+  assert.equal(useStore.getState().multiQuizTargetKey, 'deltoid_l')
+  assert.equal(useStore.getState().systemStates.muscles.visible, true)
+  assert.equal(useStore.getState().multiQuizOptions.length, 4)
+  assert.ok(!useStore.getState().multiQuizOptions.includes('skin'))
+  st.submitMultiQuizAttempt('deltoid_l')
+  assert.equal(useStore.getState().multiQuizResult, 'correct')
+  st.setMultiQuizSystem('all')
+  st.stopQuiz()
+  assert.equal(useStore.getState().multiQuizTargetKey, null)
 })

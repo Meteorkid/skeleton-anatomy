@@ -3,6 +3,8 @@ import useStore, { getQuizPool } from '../store/useStore'
 import { bones, getBoneById, boneCategories } from '../data/boneData'
 import { getBoneMeta } from '../data/boneAnatomyMeta'
 import { OSTEOLOGY_PINS } from '../data/osteologyPins'
+import { ANATOMY_SYSTEMS } from '../data/multiSystemCatalog'
+import { getNeurovascularLink } from '../data/neurovascularLinks'
 import { getCategoryMastery, getDueBoneIds } from '../utils/srsEngine'
 
 const QUIZ_MODES = [
@@ -319,6 +321,166 @@ function QuizBody({
   )
 }
 
+function MultiSystemQuizPanel({ locale = 'zh' }) {
+  const isZh = locale !== 'en'
+  const multiParts = useStore((s) => s.multiParts)
+  const modeType = useStore((s) => s.multiQuizModeType)
+  const sysFilter = useStore((s) => s.multiQuizSystem)
+  const targetKey = useStore((s) => s.multiQuizTargetKey)
+  const options = useStore((s) => s.multiQuizOptions)
+  const result = useStore((s) => s.multiQuizResult)
+  const wrongKey = useStore((s) => s.multiQuizWrongKey)
+  const score = useStore((s) => s.multiQuizScore)
+  const streak = useStore((s) => s.multiQuizStreak)
+  const setModeType = useStore((s) => s.setMultiQuizModeType)
+  const setSystem = useStore((s) => s.setMultiQuizSystem)
+  const nextPart = useStore((s) => s.nextMultiQuizPart)
+  const submitAttempt = useStore((s) => s.submitMultiQuizAttempt)
+  const resetScore = useStore((s) => s.resetMultiQuizScore)
+  const stopQuiz = useStore((s) => s.stopQuiz)
+
+  const [showHint, setShowHint] = useState(false)
+  const partMap = useMemo(() => new Map(multiParts.map((p) => [p.key, p])), [multiParts])
+  const target = targetKey ? partMap.get(targetKey) : null
+  const wrongPart = wrongKey ? partMap.get(wrongKey) : null
+  const nv = target ? getNeurovascularLink(target.key) : null
+  const sysList = ANATOMY_SYSTEMS.filter((s) => s.id !== 'skin')
+
+  useEffect(() => {
+    const onKey = (e) => {
+      const tag = e.target?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      if (e.key === 'h' || e.key === 'H') setShowHint((v) => !v)
+      else if (e.key === 'Enter' && result) { e.preventDefault(); setShowHint(false); nextPart() }
+      else if (modeType === 'identify' && !result && /^[1-4]$/.test(e.key)) {
+        const picked = options[Number(e.key) - 1]
+        if (picked) submitAttempt(picked)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [modeType, result, options, submitAttempt, nextPart])
+
+  const sysLabel = (sysId) => {
+    const meta = ANATOMY_SYSTEMS.find((s) => s.id === sysId)
+    return meta ? (isZh ? meta.name : meta.nameEn) : sysId
+  }
+
+  return (
+    <div className="quiz-panel">
+      <div className="quiz-header">
+        <h3>{isZh ? '多系统测验' : 'System Quiz'}</h3>
+        <div className="quiz-score">
+          {score.correct} / {score.total}
+          {score.total > 0 && <span className="quiz-accuracy">({Math.round((score.correct / score.total) * 100)}%)</span>}
+          {streak >= 2 && <span className="quiz-streak">🔥{streak}</span>}
+        </div>
+        <button type="button" className="quiz-close" onClick={resetScore} title={isZh ? '重置分数' : 'Reset score'}>↺</button>
+        <button type="button" className="quiz-close" onClick={stopQuiz} title={isZh ? '退出测验' : 'Exit quiz'}>✕</button>
+      </div>
+
+      <div className="quiz-controls">
+        <div className="quiz-mode-tabs" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
+          <button type="button" className={`quiz-tab ${modeType === 'identify' ? 'active' : ''}`} onClick={() => { setShowHint(false); setModeType('identify') }}>
+            {isZh ? '识名' : 'Name'}
+          </button>
+          <button type="button" className={`quiz-tab ${modeType === 'find' ? 'active' : ''}`} onClick={() => { setShowHint(false); setModeType('find') }}>
+            {isZh ? '寻结构' : 'Find'}
+          </button>
+        </div>
+        <select className="quiz-scope-select" value={sysFilter} onChange={(e) => { setShowHint(false); setSystem(e.target.value) }} aria-label={isZh ? '测验系统' : 'Quiz system'}>
+          <option value="all">{isZh ? '全部系统（不含皮肤）' : 'All systems (excl. skin)'}</option>
+          {sysList.map((sys) => (
+            <option key={sys.id} value={sys.id}>
+              {isZh ? sys.name : sys.nameEn}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {target && (
+        <>
+          <div className="quiz-question">
+            {modeType === 'identify' ? (
+              <p>{isZh ? <>请识别 3D 中高亮的<strong>青色结构</strong>：</> : <>Identify the <strong>cyan structure</strong>:</>}</p>
+            ) : (
+              <div className="quiz-find-target">
+                <p className="quiz-find-tip">{isZh ? '请在 3D 模型中点击以下解剖结构：' : 'Click this structure in 3D:'}</p>
+                <div className="quiz-find-name">{isZh ? target.nameZh : target.nameEn}</div>
+                <div className="quiz-find-en">{isZh ? target.nameEn : target.nameZh}</div>
+              </div>
+            )}
+            <div className="quiz-hint-area">
+              <button type="button" className="quiz-hint-btn" onClick={() => setShowHint(!showHint)}>
+                {isZh ? (showHint ? '隐藏提示' : '显示提示') : (showHint ? 'Hide hint' : 'Show hint')}
+              </button>
+              {showHint && (
+                <div className="quiz-hint">
+                  <p>{isZh ? '所属系统：' : 'System: '}{sysLabel(target.system)}</p>
+                  {nv && <p>{isZh ? `神经：${nv.nerveZh}` : `Nerve: ${nv.nerveEn}`}</p>}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {modeType === 'identify' && (
+            <div className="quiz-options">
+              {options.map((optKey, idx) => {
+                const opt = partMap.get(optKey)
+                if (!opt) return null
+                let cls = ''
+                if (result) {
+                  if (optKey === targetKey) cls = 'option-correct'
+                  else if (optKey === wrongKey) cls = 'option-wrong'
+                }
+                return (
+                  <button
+                    key={optKey}
+                    type="button"
+                    className={`quiz-option-btn ${cls}`}
+                    disabled={!!result}
+                    onClick={() => submitAttempt(optKey)}
+                  >
+                    <span className="opt-zh"><kbd className="quiz-kbd">{idx + 1}</kbd>{isZh ? opt.nameZh : opt.nameEn}</span>
+                    <span className="opt-en">{sysLabel(opt.system)} · {isZh ? opt.nameEn : opt.nameZh}</span>
+                  </button>
+                )
+              })}
+            </div>
+          )}
+
+          {result && (
+            <div className={`quiz-result ${result}`}>
+              <p>
+                {result === 'correct' ? '✓ ' : '✕ '}
+                {result === 'wrong' && wrongPart ? (isZh ? `你选了「${wrongPart.nameZh}」，` : `Picked ${wrongPart.nameEn}. `) : ''}
+                {isZh ? '正确答案：' : 'Answer: '}
+                <strong>{isZh ? target.nameZh : target.nameEn}</strong>
+              </p>
+              <button type="button" className="quiz-next" onClick={() => { setShowHint(false); nextPart() }}>
+                {isZh ? '下一题 →' : 'Next →'}
+              </button>
+              <div className="quiz-answer-detail">
+                <span className="info-category-badge">{sysLabel(target.system)}</span>
+                {nv ? (
+                  <>
+                    <p style={{ marginTop: 6 }}><strong>{isZh ? '神经：' : 'Nerve: '}</strong>{isZh ? nv.nerveZh : nv.nerveEn}</p>
+                    <p><strong>{isZh ? '血供：' : 'Blood: '}</strong>{isZh ? nv.arteryZh : nv.arteryEn}</p>
+                    <p><strong>{isZh ? '功能：' : 'Action: '}</strong>{isZh ? nv.actionZh : nv.actionEn}</p>
+                  </>
+                ) : (
+                  <p style={{ marginTop: 6 }}>{isZh ? target.nameEn : target.nameZh}</p>
+                )}
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
+
 export default function QuizPanel({ locale = 'zh' }) {
   const isZh = locale !== 'en'
   const quizMode = useStore((s) => s.quizMode)
@@ -353,6 +515,9 @@ export default function QuizPanel({ locale = 'zh' }) {
   const mastery = useMemo(() => getCategoryMastery(quizSrsMap, bones, boneCategories), [quizSrsMap])
 
   if (!quizMode) return null
+  if (modelMode === 'male' || modelMode === 'female') {
+    return <MultiSystemQuizPanel locale={locale} />
+  }
 
   const bone = quizBone ? getBoneById(quizBone) : null
   const meta = bone ? getBoneMeta(bone.id) : null
@@ -400,21 +565,16 @@ export default function QuizPanel({ locale = 'zh' }) {
       {/* 四模式切换 + 出题范围 */}
       <div className="quiz-controls">
         <div className="quiz-mode-tabs">
-          {QUIZ_MODES.map((m) => {
-            const disabled = m.id === 'landmark' && modelMode !== 'ct'
-            return (
-              <button
-                key={m.id}
-                type="button"
-                disabled={disabled}
-                className={`quiz-tab ${quizModeType === m.id ? 'active' : ''}`}
-                title={disabled ? (isZh ? '标志点测验基于 CT 骨骼采样，请切回 CT骨骼' : 'Switch to CT model for landmark pin quiz') : undefined}
-                onClick={() => setQuizModeType(m.id)}
-              >
-                {isZh ? m.labelZh : m.labelEn}
-              </button>
-            )
-          })}
+          {QUIZ_MODES.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              className={`quiz-tab ${quizModeType === m.id ? 'active' : ''}`}
+              onClick={() => setQuizModeType(m.id)}
+            >
+              {isZh ? m.labelZh : m.labelEn}
+            </button>
+          ))}
         </div>
         {quizModeType !== 'clinical' && quizModeType !== 'landmark' && (
           <select

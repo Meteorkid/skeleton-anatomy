@@ -378,14 +378,9 @@ export default function ViewportToolbar({ locale = 'zh', poseGetterRef }) {
               </button>
               <button
                 type="button"
-                className={`toolbar-btn ${showPins && modelMode === 'ct' ? 'active' : ''}`}
+                className={`toolbar-btn ${showPins ? 'active' : ''}`}
                 onClick={toggleShowPins}
-                disabled={modelMode !== 'ct'}
-                title={
-                  modelMode !== 'ct'
-                    ? (isZh ? '3D 骨性标志基于 CT 骨骼骨面采样，请切回 CT骨骼 查看' : '3D landmark pins are sampled on the CT model')
-                    : (isZh ? '显示/隐藏 50 处 3D 高频骨性标志大头针（点击看定义）' : 'Toggle 50 3D osteology landmark pins')
-                }
+                title={isZh ? '显示/隐藏 50 处 3D 高频骨性标志大头针（点击看定义）' : 'Toggle 50 3D osteology landmark pins'}
               >
                 {isZh ? '标志' : 'Pins'}
               </button>

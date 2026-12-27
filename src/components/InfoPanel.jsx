@@ -204,7 +204,7 @@ export default function InfoPanel({ locale = 'zh' }) {
   const category = bone ? boneCategories.find((c) => c.id === bone.category) : null
   const meta = bone ? getBoneMeta(bone.id) : null
   const fmaId = bone ? getVerifiedFmaId(bone.id) : null
-  const bonePins = bone ? getPinsForBone(bone.id) : []
+  const bonePins = bone ? getPinsForBone(bone.id, modelMode) : []
   const attachments = bone ? getMuscleAttachments(bone.id) : null
   const pairedId = bone ? getPairedBoneId(bone.id, ALL_BONE_IDS) : null
   const pairedBone = pairedId ? getBoneById(pairedId) : null

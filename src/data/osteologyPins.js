@@ -1,5 +1,6 @@
-// 核心高频骨性标志 3D 大头针坐标（通过 Three.js Raycaster 在真实 CT GLB 骨面采样生成）
+// 核心高频骨性标志 3D 大头针坐标（CT 183 与 BP3D 242 各自经真实 GLB 骨面 Raycaster / nearest_vertex 采样生成）
 // 说明：右侧配对骨在运行时自动按 X 轴镜像生成，避免重复数据；未列入骨骼仍保留文字版骨性标志。
+import { BP3D_PIN_POSITIONS } from './osteologyPinsBp3d.js'
 
 export const OSTEOLOGY_PINS = [
   {
@@ -704,14 +705,23 @@ export const OSTEOLOGY_PINS = [
   }
 ]
 
-export function getPinsForBone(boneId) {
+export function getPinsForModel(modelMode = 'ct') {
+  if (modelMode !== 'bp3d') return OSTEOLOGY_PINS
+  return OSTEOLOGY_PINS.map((p) => {
+    const bp = BP3D_PIN_POSITIONS[p.id]
+    return bp ? { ...p, pos: bp.pos, surface: bp.surface } : p
+  })
+}
+
+export function getPinsForBone(boneId, modelMode = 'ct') {
   if (!boneId) return []
-  const direct = OSTEOLOGY_PINS.filter((p) => p.boneId === boneId)
+  const pool = getPinsForModel(modelMode)
+  const direct = pool.filter((p) => p.boneId === boneId)
   if (direct.length > 0) return direct
   // 对称右侧骨骼沿世界 X 轴镜像对应左侧标志点
   if (boneId.endsWith('_r')) {
     const leftId = boneId.replace(/_r$/, '_l')
-    return OSTEOLOGY_PINS
+    return pool
       .filter((p) => p.boneId === leftId)
       .map((p) => ({
         ...p,

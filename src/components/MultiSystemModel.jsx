@@ -8,6 +8,9 @@ const SYSTEM_IDS = new Set(ANATOMY_SYSTEMS.map((s) => s.id))
 const COLOR_BLACK = new THREE.Color('#000000')
 const COLOR_EMISSIVE_SELECT = new THREE.Color('#ff6b35')
 const COLOR_EMISSIVE_HOVER = new THREE.Color('#ffa866')
+const COLOR_EMISSIVE_QUIZ = new THREE.Color('#06b6d4')
+const COLOR_EMISSIVE_CORRECT = new THREE.Color('#22c55e')
+const COLOR_EMISSIVE_WRONG = new THREE.Color('#ef4444')
 
 const CLIP_BOUNDS = {
   x: { min: -1.9, max: 1.9 },
@@ -93,7 +96,18 @@ function initMultiRecords(cloned) {
 }
 
 function applyMultiMaterials(records, state) {
-  const { systemStates, selectedKey, hoveredKey, clipPlane, hiddenMultiKeys = [] } = state
+  const {
+    systemStates,
+    selectedKey,
+    hoveredKey,
+    clipPlane,
+    hiddenMultiKeys = [],
+    quizMode = false,
+    multiQuizModeType = 'identify',
+    multiQuizTargetKey = null,
+    multiQuizResult = null,
+    multiQuizWrongKey = null,
+  } = state
   const hiddenKeySet = new Set(hiddenMultiKeys)
   const clipActive = clipPlane && clipPlane.axis !== 'none'
   if (clipActive) {
@@ -106,16 +120,25 @@ function applyMultiMaterials(records, state) {
     clipPlaneObj.constant = -sign * coord
   }
 
+  const isQuizIdentifyPending = quizMode && multiQuizModeType === 'identify' && !multiQuizResult
+  const isQuizFindPending = quizMode && multiQuizModeType === 'find' && !multiQuizResult
+
   for (const rec of records) {
     const { mesh, material, info } = rec
     const sysCfg = systemStates[info.system] || { visible: true, opacity: 1 }
-    const isSelected = selectedKey === info.key
-    const isHovered = hoveredKey === info.key && !isSelected
+    const isQuizTarget = quizMode && multiQuizTargetKey === info.key
+    const isQuizWrong = quizMode && multiQuizResult === 'wrong' && multiQuizWrongKey === info.key
+    const isSelected = !quizMode && selectedKey === info.key
+    const isHovered = !isQuizIdentifyPending && hoveredKey === info.key && !isSelected
 
-    mesh.visible = !hiddenKeySet.has(info.key) && Boolean(sysCfg.visible || isSelected)
+    const forceVisibleForQuiz = isQuizTarget && (isQuizIdentifyPending || Boolean(multiQuizResult))
+    mesh.visible = !hiddenKeySet.has(info.key) && Boolean(sysCfg.visible || isSelected || forceVisibleForQuiz)
     if (!mesh.visible) continue
 
-    const opacity = isSelected ? Math.max(sysCfg.opacity, 0.92) : sysCfg.opacity
+    let opacity = isSelected || forceVisibleForQuiz ? 1 : sysCfg.opacity
+    if (quizMode && !forceVisibleForQuiz && !isQuizWrong && info.system !== 'skin') {
+      if (isQuizIdentifyPending) opacity = Math.min(opacity, 0.2)
+    }
     const isTransparent = opacity < 0.99
     const targetPlanes = clipActive ? ACTIVE_CLIP_PLANES : null
     const targetSide = clipActive ? THREE.DoubleSide : THREE.FrontSide
@@ -138,12 +161,21 @@ function applyMultiMaterials(records, state) {
       needsUpdate = true
     }
 
-    if (isSelected) {
+    if (multiQuizResult && isQuizTarget) {
+      material.emissive.copy(COLOR_EMISSIVE_CORRECT)
+      material.emissiveIntensity = 0.65
+    } else if (isQuizWrong) {
+      material.emissive.copy(COLOR_EMISSIVE_WRONG)
+      material.emissiveIntensity = 0.65
+    } else if (isQuizIdentifyPending && isQuizTarget) {
+      material.emissive.copy(COLOR_EMISSIVE_QUIZ)
+      material.emissiveIntensity = 0.85
+    } else if (isSelected) {
       material.emissive.copy(COLOR_EMISSIVE_SELECT)
       material.emissiveIntensity = 0.42
     } else if (isHovered) {
       material.emissive.copy(COLOR_EMISSIVE_HOVER)
-      material.emissiveIntensity = 0.25
+      material.emissiveIntensity = isQuizFindPending ? 0.2 : 0.25
     } else {
       material.emissive.copy(COLOR_BLACK)
       material.emissiveIntensity = 0
@@ -163,6 +195,12 @@ export default function MultiSystemModel({ sex = 'male', onHoverPointer, onOpenC
   const setMultiParts = useStore((s) => s.setMultiParts)
   const clipPlane = useStore((s) => s.clipPlane)
   const hiddenMultiKeys = useStore((s) => s.hiddenMultiKeys)
+  const quizMode = useStore((s) => s.quizMode)
+  const multiQuizModeType = useStore((s) => s.multiQuizModeType)
+  const multiQuizTargetKey = useStore((s) => s.multiQuizTargetKey)
+  const multiQuizResult = useStore((s) => s.multiQuizResult)
+  const multiQuizWrongKey = useStore((s) => s.multiQuizWrongKey)
+  const submitMultiQuizAttempt = useStore((s) => s.submitMultiQuizAttempt)
   const addMeasurePoint = useStore((s) => s.addMeasurePoint)
   const closeContextMenu = useStore((s) => s.closeContextMenu)
 
@@ -203,8 +241,13 @@ export default function MultiSystemModel({ sex = 'male', onHoverPointer, onOpenC
       hoveredKey: hoveredKeyRef.current,
       clipPlane,
       hiddenMultiKeys,
+      quizMode,
+      multiQuizModeType,
+      multiQuizTargetKey,
+      multiQuizResult,
+      multiQuizWrongKey,
     })
-  }, [cloned, systemStates, selectedMultiPart, clipPlane, hiddenMultiKeys])
+  }, [cloned, systemStates, selectedMultiPart, clipPlane, hiddenMultiKeys, quizMode, multiQuizModeType, multiQuizTargetKey, multiQuizResult, multiQuizWrongKey])
 
   // 半透明皮肤（opacity < 0.5）下点击自动穿透至深层可见肌肉/器官/血管
   const pickDeepTarget = (e) => {
@@ -234,9 +277,15 @@ export default function MultiSystemModel({ sex = 'male', onHoverPointer, onOpenC
         addMeasurePoint({ p: [point.x, point.y, point.z], label: info.nameZh })
         return
       }
+      const st = useStore.getState()
+      if (st.quizMode && st.multiQuizModeType === 'find' && !st.multiQuizResult) {
+        submitMultiQuizAttempt(info.key)
+        return
+      }
+      if (st.quizMode && !st.multiQuizResult) return
       selectMultiPart(info)
     },
-    [selectMultiPart, addMeasurePoint, closeContextMenu]
+    [selectMultiPart, addMeasurePoint, closeContextMenu, submitMultiQuizAttempt]
   )
 
   const handleContextMenu = useCallback(
@@ -299,12 +348,18 @@ export default function MultiSystemModel({ sex = 'male', onHoverPointer, onOpenC
       if (hoveredKeyRef.current !== info.key) {
         hoveredKeyRef.current = info.key
         document.body.style.cursor = 'pointer'
+        const st = useStore.getState()
         applyMultiMaterials(recordsRef.current, {
-          systemStates: useStore.getState().systemStates,
-          selectedKey: useStore.getState().selectedMultiPart?.key || null,
+          systemStates: st.systemStates,
+          selectedKey: st.selectedMultiPart?.key || null,
           hoveredKey: info.key,
-          clipPlane: useStore.getState().clipPlane,
-          hiddenMultiKeys: useStore.getState().hiddenMultiKeys,
+          clipPlane: st.clipPlane,
+          hiddenMultiKeys: st.hiddenMultiKeys,
+          quizMode: st.quizMode,
+          multiQuizModeType: st.multiQuizModeType,
+          multiQuizTargetKey: st.multiQuizTargetKey,
+          multiQuizResult: st.multiQuizResult,
+          multiQuizWrongKey: st.multiQuizWrongKey,
         })
       }
       if (onHoverPointer) {
@@ -322,12 +377,18 @@ export default function MultiSystemModel({ sex = 'male', onHoverPointer, onOpenC
     cancelLongPress()
     hoveredKeyRef.current = null
     document.body.style.cursor = 'default'
+    const st = useStore.getState()
     applyMultiMaterials(recordsRef.current, {
-      systemStates: useStore.getState().systemStates,
-      selectedKey: useStore.getState().selectedMultiPart?.key || null,
+      systemStates: st.systemStates,
+      selectedKey: st.selectedMultiPart?.key || null,
       hoveredKey: null,
-      clipPlane: useStore.getState().clipPlane,
-      hiddenMultiKeys: useStore.getState().hiddenMultiKeys,
+      clipPlane: st.clipPlane,
+      hiddenMultiKeys: st.hiddenMultiKeys,
+      quizMode: st.quizMode,
+      multiQuizModeType: st.multiQuizModeType,
+      multiQuizTargetKey: st.multiQuizTargetKey,
+      multiQuizResult: st.multiQuizResult,
+      multiQuizWrongKey: st.multiQuizWrongKey,
     })
     if (onHoverPointer) onHoverPointer(null, 0, 0, null)
   }, [onHoverPointer, cancelLongPress])

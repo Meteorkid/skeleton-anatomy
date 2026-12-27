@@ -17,7 +17,7 @@ import {
   stripMeshSuffix,
 } from '../utils/meshBoneMap'
 import { computeInventoryGrid } from '../utils/inventoryLayout'
-import { OSTEOLOGY_PINS } from '../data/osteologyPins'
+import { getPinsForModel } from '../data/osteologyPins'
 
 const CT_MODEL_PATH = '/models/ct_derived_human_skeleton.glb'
 const BP3D_MODEL_PATH = '/models/bp3d_skeleton_242.glb'
@@ -928,7 +928,7 @@ function ClippingGuide() {
   )
 }
 
-  // 3D 骨性标志大头针（仅基于 CT GLB 表面采样，切至 BP3D 时隐藏避免坐标偏差）
+// 3D 骨性标志大头针（CT 183 与 BP3D 242 均使用各自真实 GLB 骨面采样坐标）
 function LandmarkPins({ modelMode, onHoverPointer }) {
   const showPins = useStore((s) => s.showPins)
   const measureMode = useStore((s) => s.measureMode)
@@ -946,14 +946,15 @@ function LandmarkPins({ modelMode, onHoverPointer }) {
   const submitLandmarkAttempt = useStore((s) => s.submitLandmarkAttempt)
   const focusBone = useStore((s) => s.focusBone)
 
+  const pins = useMemo(() => getPinsForModel(modelMode), [modelMode])
   const isLandmarkQuiz = quizMode && quizModeType === 'landmark'
-  if (modelMode !== 'ct' || (!showPins && !isLandmarkQuiz) || inventoryMode || explodeFactor > 0.01) return null
+  if ((!showPins && !isLandmarkQuiz) || inventoryMode || explodeFactor > 0.01) return null
   const hiddenSet = new Set(hiddenBoneIds)
   const measuring = measureMode !== 'off'
 
   return (
     <group>
-      {OSTEOLOGY_PINS.map((pin) => {
+      {pins.map((pin) => {
         if (!isLandmarkQuiz && hiddenSet.has(pin.boneId)) return null
         const isCorrectTarget = isLandmarkQuiz && quizResult && pin.id === quizPinId
         const isWrongPick = isLandmarkQuiz && quizResult && pin.id === quizWrongPinId

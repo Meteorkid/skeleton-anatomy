@@ -1,5 +1,6 @@
 // 多系统男女双模型目录（来源：MervinR07/open-anatomy-3d，CC BY 4.0）
-// 对应 public/models/anatomy-male.glb (128 网格) 与 public/models/anatomy-female.glb (133 网格)
+// 对应 public/models/anatomy-male.glb (原始 128 网格；运行时拆分 larynx/肋软骨后为 129)
+// 与 public/models/anatomy-female.glb (原始 133 网格；运行时拆分后为 134)
 
 export const ANATOMY_SYSTEMS = [
   { id: 'skin', name: '皮肤体表', nameEn: 'Skin', color: '#e3bfa3', defaultOpacity: 0.16, defaultVisible: true },
@@ -19,7 +20,7 @@ const LABELS_ZH = {
   // skeleton
   skull: '颅骨整体', mandible: '下颌骨', teeth: '牙齿',
   spine_cervical: '颈椎 (C1–C7)', spine_thoracic: '胸椎 (T1–T12)', spine_lumbar: '腰椎 (L1–L5)',
-  sternum: '胸骨', ribs_l: '左肋骨', ribs_r: '右肋骨',
+  sternum: '胸骨', costal_cartilages: '肋软骨', ribs_l: '左肋骨', ribs_r: '右肋骨',
   clavicle_l: '左锁骨', clavicle_r: '右锁骨', scapula_l: '左肩胛骨', scapula_r: '右肩胛骨',
   humerus_l: '左肱骨', humerus_r: '右肱骨', forearm_l: '左前臂骨', forearm_r: '右前臂骨',
   hand_l: '左手骨', hand_r: '右手骨', pelvis: '骨盆',
@@ -97,6 +98,7 @@ function resolveStructureColor(key, system) {
   if (key === 'pancreas' || key.startsWith('adrenal')) return '#dfb56b'
   if (key === 'bladder' || key.startsWith('ureter')) return '#d8b46c'
   if (key === 'trachea' || key === 'bronchi' || key === 'larynx') return '#8ab3cc'
+  if (key === 'costal_cartilages') return '#98b9cb'
   if (key.startsWith('eye')) return '#e8ecf0'
   if (key.startsWith('breast')) return '#e4a7a1'
   if (key === 'uterus' || key.startsWith('ovary') || key === 'fallopian_tubes' || key === 'vagina') return '#d4747e'
@@ -120,3 +122,4 @@ export function getMultiSystemLabel(rawKey, system = 'organs') {
 }
 
 export const MULTI_SYSTEM_LABELS_COUNT = Object.keys(LABELS_ZH).length
+export const MULTI_SYSTEM_KEYS = new Set(Object.keys(LABELS_ZH))

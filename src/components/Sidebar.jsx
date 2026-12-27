@@ -44,7 +44,7 @@ function MultiSystemSidebar({ locale = 'zh' }) {
       <div className="sidebar-search">
         <input
           type="text"
-          placeholder={isZh ? '搜索器官/肌肉/血管/神经...' : 'Search organs, muscles, vessels...'}
+          placeholder={isZh ? '搜索器官/肌肉/血管/神经...' : 'Search structures...'}
           value={searchQuery}
           onChange={(e) => setSearch(e.target.value)}
         />

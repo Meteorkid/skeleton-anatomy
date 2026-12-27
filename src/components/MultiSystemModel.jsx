@@ -3,6 +3,7 @@ import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import useStore from '../store/useStore'
 import { ANATOMY_SYSTEMS, getMultiSystemLabel } from '../data/multiSystemCatalog'
+import { splitGeometryByYGap } from '../utils/splitMergedMeshes'
 
 const SYSTEM_IDS = new Set(ANATOMY_SYSTEMS.map((s) => s.id))
 const COLOR_BLACK = new THREE.Color('#000000')
@@ -21,6 +22,9 @@ const clipPlaneObj = new THREE.Plane(new THREE.Vector3(-1, 0, 0), 0)
 const ACTIVE_CLIP_PLANES = [clipPlaneObj]
 
 function detectSystemFromAncestors(node) {
+  if (node?.userData?.__forcedSystem && SYSTEM_IDS.has(node.userData.__forcedSystem)) {
+    return node.userData.__forcedSystem
+  }
   let cur = node
   while (cur) {
     const clean = (cur.name || '').toLowerCase()
@@ -28,6 +32,71 @@ function detectSystemFromAncestors(node) {
     cur = cur.parent
   }
   return 'organs'
+}
+
+function buildBufferGeometryFromPart(part) {
+  const geom = new THREE.BufferGeometry()
+  geom.setAttribute('position', new THREE.BufferAttribute(part.positions, 3))
+  if (part.normals) geom.setAttribute('normal', new THREE.BufferAttribute(part.normals, 3))
+  geom.setIndex(new THREE.BufferAttribute(part.indices, 1))
+  if (!part.normals) geom.computeVertexNormals()
+  geom.computeBoundingBox()
+  geom.computeBoundingSphere()
+  return geom
+}
+
+// 上游 anatomy-male/female.glb 将喉软骨与胸前肋软骨合并在同一 larynx 网格中，运行时按显著 Y 空隙无损拆离
+function splitMergedLarynxMeshes(cloned) {
+  const targets = []
+  cloned.traverse((child) => {
+    if (!child.isMesh || child.userData.__larynxSplitDone) return
+    const key = (child.name || child.parent?.name || '').trim().toLowerCase()
+    if (key === 'larynx') targets.push(child)
+  })
+
+  const splitRecords = []
+  for (const mesh of targets) {
+    const origGeom = mesh.geometry
+    const posAttr = origGeom?.attributes?.position
+    if (!posAttr) continue
+    const positions = new Float32Array(posAttr.count * 3)
+    for (let i = 0; i < posAttr.count; i++) {
+      positions[i * 3] = posAttr.getX(i)
+      positions[i * 3 + 1] = posAttr.getY(i)
+      positions[i * 3 + 2] = posAttr.getZ(i)
+    }
+    const normAttr = origGeom.attributes.normal
+    let normals = null
+    if (normAttr && normAttr.count === posAttr.count) {
+      normals = new Float32Array(normAttr.count * 3)
+      for (let i = 0; i < normAttr.count; i++) {
+        normals[i * 3] = normAttr.getX(i)
+        normals[i * 3 + 1] = normAttr.getY(i)
+        normals[i * 3 + 2] = normAttr.getZ(i)
+      }
+    }
+    const indices = origGeom.index ? origGeom.index.array : null
+    const split = splitGeometryByYGap(positions, normals, indices)
+    if (!split || !mesh.parent) continue
+
+    const upperGeom = buildBufferGeometryFromPart(split.upper)
+    const lowerGeom = buildBufferGeometryFromPart(split.lower)
+
+    mesh.geometry = upperGeom
+    mesh.userData.__larynxSplitDone = true
+
+    const costalMesh = new THREE.Mesh(lowerGeom)
+    costalMesh.name = 'costal_cartilages'
+    costalMesh.position.copy(mesh.position)
+    costalMesh.quaternion.copy(mesh.quaternion)
+    costalMesh.scale.copy(mesh.scale)
+    costalMesh.userData.__larynxSplitDone = true
+    costalMesh.userData.__forcedSystem = 'skeleton'
+    mesh.parent.add(costalMesh)
+
+    splitRecords.push({ mesh, origGeom, upperGeom, lowerGeom, costalMesh })
+  }
+  return splitRecords
 }
 
 // 规范化加载后的男/女多系统模型至与 CT/BP3D 骨骼相同的世界坐标框架（身高约 8.2，脚底贴近 -1.9）
@@ -49,6 +118,7 @@ function normalizeMultiModel(cloned) {
 }
 
 function initMultiRecords(cloned) {
+  const splitRecords = splitMergedLarynxMeshes(cloned)
   normalizeMultiModel(cloned)
   const records = []
   const catalogParts = []
@@ -92,7 +162,7 @@ function initMultiRecords(cloned) {
     catalogParts.push(child.userData.__multiInfo)
   })
 
-  return { records, catalogParts }
+  return { records, catalogParts, splitRecords }
 }
 
 function applyMultiMaterials(records, state) {
@@ -212,7 +282,7 @@ export default function MultiSystemModel({ sex = 'male', onHoverPointer, onOpenC
   const cloned = useMemo(() => scene.clone(true), [scene])
 
   useEffect(() => {
-    const { records, catalogParts } = initMultiRecords(cloned)
+    const { records, catalogParts, splitRecords } = initMultiRecords(cloned)
     recordsRef.current = records
     setMultiParts(catalogParts)
 
@@ -231,6 +301,13 @@ export default function MultiSystemModel({ sex = 'male', onHoverPointer, onOpenC
     }
     return () => {
       document.body.style.cursor = 'default'
+      for (const s of splitRecords) {
+        s.mesh.geometry = s.origGeom
+        delete s.mesh.userData.__larynxSplitDone
+        if (s.costalMesh.parent) s.costalMesh.parent.remove(s.costalMesh)
+        s.upperGeom.dispose()
+        s.lowerGeom.dispose()
+      }
     }
   }, [cloned, sex, setMultiParts, hydrateMultiPart])
 

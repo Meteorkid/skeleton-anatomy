@@ -10,6 +10,90 @@ const CORE_MUSCLE_ATTACHMENTS = {
       { nameZh: '胸锁乳突肌（上项线外侧）', nameEn: 'Sternocleidomastoid (lateral superior nuchal line)', muscleKey: 'neck_muscles_l' },
     ],
   },
+  temporal_l: {
+    origins: [
+      { nameZh: '二腹肌后腹（乳突切迹）与茎突舌骨肌', nameEn: 'Digastric posterior belly (mastoid notch) & stylohyoid', muscleKey: 'neck_muscles_l' },
+    ],
+    insertions: [
+      { nameZh: '胸锁乳突肌（乳突外侧面）', nameEn: 'Sternocleidomastoid (lateral mastoid process)', muscleKey: 'neck_muscles_l' },
+    ],
+  },
+  mandible: {
+    origins: [
+      { nameZh: '下颌舌骨肌、颏舌骨肌与二腹肌前腹', nameEn: 'Mylohyoid, geniohyoid & anterior belly of digastric', muscleKey: 'neck_muscles_l' },
+    ],
+    insertions: [],
+  },
+  hyoid: {
+    origins: [
+      { nameZh: '舌骨上肌群附着（协助抬高喉/吞咽）', nameEn: 'Suprahyoid attachments (elevate larynx in swallowing)', muscleKey: 'neck_muscles_l' },
+    ],
+    insertions: [
+      { nameZh: '舌骨下肌群（胸骨舌骨肌、肩胛舌骨肌、甲状舌骨肌）', nameEn: 'Infrahyoid strap muscles (sternohyoid, omohyoid, thyrohyoid)', muscleKey: 'neck_muscles_l' },
+    ],
+  },
+  c1_atlas: {
+    origins: [
+      { nameZh: '头下斜肌、头上斜肌与头后小直肌', nameEn: 'Suboccipital muscles (obliquus capitis & rectus capitis posterior minor)', muscleKey: 'back_muscles_l' },
+      { nameZh: '头长肌/头前直肌（颈前深肌）', nameEn: 'Rectus capitis anterior & lateralis', muscleKey: 'neck_muscles_l' },
+    ],
+    insertions: [],
+  },
+  c2_axis: {
+    origins: [
+      { nameZh: '头下斜肌与头后大直肌（棘突）', nameEn: 'Obliquus capitis inferior & rectus capitis posterior major', muscleKey: 'back_muscles_l' },
+    ],
+    insertions: [
+      { nameZh: '中斜角肌与颈夹肌/竖脊肌上束', nameEn: 'Middle scalene & deep cervical extensors', muscleKey: 'neck_muscles_l' },
+    ],
+  },
+  c7: {
+    origins: [
+      { nameZh: '斜方肌下部与项韧带附着', nameEn: 'Trapezius & ligamentum nuchae', muscleKey: 'trapezius_l' },
+      { nameZh: '菱形肌与竖脊肌颈段', nameEn: 'Rhomboids & cervical erector spinae', muscleKey: 'back_muscles_l' },
+    ],
+    insertions: [
+      { nameZh: '颈长肌与斜角肌', nameEn: 'Longus colli & scalenes', muscleKey: 'neck_muscles_l' },
+    ],
+  },
+  t12: {
+    origins: [
+      { nameZh: '膈肌脚（T12–L2/L3 椎体前外侧）', nameEn: 'Diaphragmatic crura (anterolateral vertebral body)', muscleKey: 'diaphragm' },
+      { nameZh: '竖脊肌与背阔肌下部腱膜', nameEn: 'Erector spinae & thoracolumbar fascia / latissimus', muscleKey: 'back_muscles_l' },
+    ],
+    insertions: [],
+  },
+  l1: {
+    origins: [
+      { nameZh: '膈肌左/右脚（椎体及椎间盘）', nameEn: 'Diaphragmatic crura (body & disc)', muscleKey: 'diaphragm' },
+      { nameZh: '腰大肌（椎体及横突）', nameEn: 'Psoas major (body & transverse process)', muscleKey: 'iliopsoas_l' },
+      { nameZh: '竖脊肌与腰方肌', nameEn: 'Erector spinae & quadratus lumborum', muscleKey: 'back_muscles_l' },
+    ],
+    insertions: [],
+  },
+  l2: {
+    origins: [
+      { nameZh: '膈肌脚（右侧可下达 L3）', nameEn: 'Diaphragmatic crura (right crus extends to L3)', muscleKey: 'diaphragm' },
+      { nameZh: '腰大肌（L1–L5）', nameEn: 'Psoas major (L1–L5)', muscleKey: 'iliopsoas_l' },
+      { nameZh: '竖脊肌与腰方肌', nameEn: 'Erector spinae & quadratus lumborum', muscleKey: 'back_muscles_l' },
+    ],
+    insertions: [],
+  },
+  l3: {
+    origins: [
+      { nameZh: '腰大肌（L1–L5）', nameEn: 'Psoas major (L1–L5)', muscleKey: 'iliopsoas_l' },
+      { nameZh: '竖脊肌与多裂肌', nameEn: 'Erector spinae & multifidus', muscleKey: 'back_muscles_l' },
+    ],
+    insertions: [],
+  },
+  coccyx: {
+    origins: [
+      { nameZh: '臀大肌最下部纤维（尾骨外侧缘）', nameEn: 'Gluteus maximus (lower fibers, lateral border)', muscleKey: 'gluteal_l' },
+    ],
+    insertions: [
+      { nameZh: '肛提肌/尾骨肌（盆底承托肌群）', nameEn: 'Levator ani & coccygeus (pelvic floor)', muscleKey: 'pelvic_floor' },
+    ],
+  },
   clavicle_l: {
     origins: [
       { nameZh: '三角肌前部（外侧 1/3）', nameEn: 'Deltoid (anterior, lateral third)', muscleKey: 'deltoid_l' },
@@ -138,6 +222,91 @@ const CORE_MUSCLE_ATTACHMENTS = {
       { nameZh: '小腿三头肌经跟腱（跟骨结节）', nameEn: 'Triceps surae via Achilles tendon (calcaneal tuberosity)', muscleKey: 'calf_l' },
     ],
   },
+  pisiform_l: {
+    origins: [
+      { nameZh: '小指展肌（豆骨掌侧）', nameEn: 'Abductor digiti minimi', muscleKey: 'hand_muscles_l' },
+    ],
+    insertions: [
+      { nameZh: '尺侧腕屈肌（经豌豆骨至第 5 掌骨底）', nameEn: 'Flexor carpi ulnaris (via pisiform)', muscleKey: 'forearm_muscles_l' },
+    ],
+  },
+  hamate_l: {
+    origins: [
+      { nameZh: '小指短屈肌与小指对掌肌（钩骨钩）', nameEn: 'Flexor & opponens digiti minimi (hook of hamate)', muscleKey: 'hand_muscles_l' },
+    ],
+    insertions: [],
+  },
+  scaphoid_l: {
+    origins: [
+      { nameZh: '拇短展肌部分纤维（舟骨结节）', nameEn: 'Abductor pollicis brevis (scaphoid tubercle)', muscleKey: 'hand_muscles_l' },
+    ],
+    insertions: [],
+  },
+  trapezium_l: {
+    origins: [
+      { nameZh: '拇短展肌、拇短屈肌与拇对掌肌（大多角骨结节）', nameEn: 'Thenar muscles (tubercle of trapezium)', muscleKey: 'hand_muscles_l' },
+    ],
+    insertions: [],
+  },
+  mc1_l: {
+    origins: [
+      { nameZh: '第一背侧骨间肌', nameEn: '1st dorsal interosseous', muscleKey: 'hand_muscles_l' },
+    ],
+    insertions: [
+      { nameZh: '拇长展肌（第 1 掌骨底）', nameEn: 'Abductor pollicis longus (base)', muscleKey: 'forearm_muscles_l' },
+      { nameZh: '拇对掌肌（第 1 掌骨外侧缘）', nameEn: 'Opponens pollicis (radial border)', muscleKey: 'hand_muscles_l' },
+    ],
+  },
+  mc3_l: {
+    origins: [
+      { nameZh: '拇收肌横头（第 3 掌骨干掌面）', nameEn: 'Adductor pollicis transverse head', muscleKey: 'hand_muscles_l' },
+    ],
+    insertions: [
+      { nameZh: '桡侧腕短伸肌（第 3 掌骨底背面）', nameEn: 'Extensor carpi radialis brevis (base)', muscleKey: 'forearm_muscles_l' },
+    ],
+  },
+  mc5_l: {
+    origins: [
+      { nameZh: '骨间肌（掌骨间隙）', nameEn: 'Interossei', muscleKey: 'hand_muscles_l' },
+    ],
+    insertions: [
+      { nameZh: '尺侧腕伸肌（第 5 掌骨底）', nameEn: 'Extensor carpi ulnaris (base)', muscleKey: 'forearm_muscles_l' },
+      { nameZh: '小指对掌肌（第 5 掌骨内侧缘）', nameEn: 'Opponens digiti minimi (ulnar border)', muscleKey: 'hand_muscles_l' },
+    ],
+  },
+  dp_thumb_l: {
+    origins: [],
+    insertions: [
+      { nameZh: '拇长屈肌（掌面）与拇长伸肌（背面）', nameEn: 'Flexor pollicis longus & extensor pollicis longus', muscleKey: 'forearm_muscles_l' },
+    ],
+  },
+  navicular_l: {
+    origins: [],
+    insertions: [
+      { nameZh: '胫骨后肌主止点（舟骨粗隆）', nameEn: 'Tibialis posterior main insertion (tuberosity)', muscleKey: 'calf_l' },
+    ],
+  },
+  cuneiform_med_l: {
+    origins: [],
+    insertions: [
+      { nameZh: '胫骨前肌与腓骨长肌（内/底面）', nameEn: 'Tibialis anterior & fibularis longus', muscleKey: 'shin_muscles_l' },
+    ],
+  },
+  cuboid_l: {
+    origins: [
+      { nameZh: '拇短屈肌部分起点（骰骨足底）', nameEn: 'Flexor hallucis brevis (partial)', muscleKey: 'foot_muscles_l' },
+    ],
+    insertions: [],
+  },
+  mt1_l: {
+    origins: [
+      { nameZh: '第一背侧骨间肌', nameEn: '1st dorsal interosseous', muscleKey: 'foot_muscles_l' },
+    ],
+    insertions: [
+      { nameZh: '胫骨前肌（第 1 跖骨底内侧）', nameEn: 'Tibialis anterior (medial base)', muscleKey: 'shin_muscles_l' },
+      { nameZh: '腓骨长肌（第 1 跖骨底足底外侧）', nameEn: 'Fibularis longus (plantar lateral base)', muscleKey: 'calf_l' },
+    ],
+  },
   mt5_l: {
     origins: [
       { nameZh: '小趾展/短屈肌', nameEn: 'Abductor & flexor digiti minimi brevis', muscleKey: 'foot_muscles_l' },
@@ -173,22 +342,61 @@ const CORE_MUSCLE_ATTACHMENTS = {
 const MUSCLE_TO_BONES_BASE = {
   deltoid: ['clavicle', 'scapula', 'humerus'],
   rotator_cuff: ['scapula', 'humerus'],
-  trapezius: ['occipital', 'clavicle', 'scapula'],
+  trapezius: ['occipital', 'c7', 'clavicle', 'scapula'],
   upper_arm_muscles: ['scapula', 'humerus', 'radius', 'ulna'],
-  forearm_muscles: ['humerus', 'radius', 'ulna'],
-  chest_muscles: ['clavicle', 'sternum', 'humerus'],
-  diaphragm: ['sternum'],
-  abdominal_muscles: ['sternum', 'hip'],
-  gluteal: ['hip', 'sacrum', 'femur'],
-  iliopsoas: ['l4', 'l5', 'hip', 'femur'],
+  forearm_muscles: ['humerus', 'radius', 'ulna', 'pisiform', 'mc1', 'mc3', 'mc5', 'dp_thumb'],
+  hand_muscles: ['pisiform', 'hamate', 'scaphoid', 'trapezium', 'mc1', 'mc3', 'mc5'],
+  chest_muscles: ['clavicle', 'sternum', 'humerus', 'rib_2'],
+  diaphragm: ['sternum', 't12', 'l1', 'l2', 'rib_7'],
+  abdominal_muscles: ['sternum', 'rib_7', 'hip'],
+  neck_muscles: ['occipital', 'temporal', 'mandible', 'hyoid', 'c1_atlas', 'c2_axis', 'clavicle', 'sternum', 'rib_1'],
+  pelvic_floor: ['coccyx'],
+  gluteal: ['hip', 'sacrum', 'coccyx', 'femur'],
+  iliopsoas: ['l1', 'l2', 'l3', 'l4', 'l5', 'hip', 'femur'],
   quadriceps: ['hip', 'femur', 'patella', 'tibia'],
   hamstrings: ['hip', 'femur', 'tibia', 'fibula'],
   adductors: ['hip', 'femur'],
-  calf: ['femur', 'tibia', 'fibula', 'calcaneus'],
-  shin_muscles: ['tibia', 'fibula', 'mt5'],
-  back_muscles: ['sacrum', 'l4', 'l5'],
-  intercostals: ['rib_1'],
-  foot_muscles: ['calcaneus', 'mt5'],
+  calf: ['femur', 'tibia', 'fibula', 'calcaneus', 'navicular', 'mt1'],
+  shin_muscles: ['tibia', 'fibula', 'cuneiform_med', 'mt1', 'mt5'],
+  back_muscles: ['c1_atlas', 'c2_axis', 'c7', 't12', 'l1', 'l2', 'l3', 'l4', 'l5', 'sacrum', 'rib_12'],
+  intercostals: ['rib_1', 'rib_2', 'rib_7', 'rib_12'],
+  foot_muscles: ['calcaneus', 'cuboid', 'mt1', 'mt5'],
+}
+
+// 第 2–12 肋骨共用按解剖分区推导的附着点，保持精简不冗余
+function buildRibAttachment(num, side) {
+  const m = (k) => mirrorMuscleKey(k, side)
+  if (num <= 6) {
+    return {
+      origins: [
+        { nameZh: `肋间肌（第 ${num} 肋间隙）`, nameEn: `Intercostals (${num}th intercostal space)`, muscleKey: m('intercostals_l') },
+        { nameZh: '胸大肌/胸小肌肋部', nameEn: 'Pectoralis major / minor (costal slips)', muscleKey: m('chest_muscles_l') },
+      ],
+      insertions: [
+        { nameZh: `肋间肌（上位第 ${num - 1} 肋间隙）`, nameEn: `Intercostals (space above)`, muscleKey: m('intercostals_l') },
+      ],
+    }
+  }
+  if (num <= 10) {
+    return {
+      origins: [
+        { nameZh: '膈肌肋部（肋弓内面）', nameEn: 'Diaphragm (costal margin)', muscleKey: 'diaphragm' },
+        { nameZh: `肋间肌（第 ${num} 肋间隙）`, nameEn: `Intercostals (${num}th intercostal space)`, muscleKey: m('intercostals_l') },
+      ],
+      insertions: [
+        { nameZh: '腹直肌/腹外斜肌（下位肋骨与肋软骨）', nameEn: 'Rectus abdominis & external oblique', muscleKey: 'abdominal_muscles' },
+      ],
+    }
+  }
+  return {
+    origins: [
+      { nameZh: '膈肌肋部与腰方肌/背阔肌附着', nameEn: 'Diaphragm costal slips & deep back/QL attachments', muscleKey: 'diaphragm' },
+      { nameZh: '背阔肌/竖脊肌下束（浮肋）', nameEn: 'Latissimus dorsi & erector spinae (floating ribs)', muscleKey: m('back_muscles_l') },
+    ],
+    insertions: [
+      { nameZh: '肋间肌（第 10/11 肋间隙）', nameEn: 'Intercostal muscles', muscleKey: m('intercostals_l') },
+    ],
+  }
 }
 
 function mirrorMuscleKey(key, side) {
@@ -199,6 +407,11 @@ function mirrorMuscleKey(key, side) {
 export function getMuscleAttachments(boneId) {
   if (!boneId) return null
   if (CORE_MUSCLE_ATTACHMENTS[boneId]) return CORE_MUSCLE_ATTACHMENTS[boneId]
+  const ribMatch = boneId.match(/^rib_(l|r)(\d+)$/)
+  if (ribMatch) {
+    const num = Number(ribMatch[2])
+    if (num >= 2 && num <= 12) return buildRibAttachment(num, ribMatch[1])
+  }
   let mirrorKey = null
   if (boneId.endsWith('_r')) mirrorKey = `${boneId.slice(0, -2)}_l`
   else if (boneId.startsWith('rib_r')) mirrorKey = `rib_l${boneId.slice(5)}`
@@ -218,9 +431,10 @@ export function getAttachedBoneIdsForMuscle(rawMuscleKey) {
   const base = sideMatch ? norm.slice(0, -2) : norm
   const list = MUSCLE_TO_BONES_BASE[base]
   if (!list) return []
+  const midline = new Set(['occipital', 'mandible', 'hyoid', 'c1_atlas', 'c2_axis', 'c7', 't12', 'l1', 'l2', 'l3', 'l4', 'l5', 'sacrum', 'coccyx', 'sternum'])
   return list.map((b) => {
-    if (['occipital', 'sternum', 'sacrum', 'l4', 'l5'].includes(b)) return b
-    if (b === 'rib_1') return `rib_${side}1`
+    if (midline.has(b)) return b
+    if (b.startsWith('rib_')) return `rib_${side}${b.slice(4)}`
     return `${b}_${side}`
   })
 }

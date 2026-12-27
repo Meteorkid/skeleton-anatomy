@@ -30,8 +30,9 @@ import { getCategoryMastery, getDueBoneIds, gradeSrsCard, migrateWrongListToSrs 
 import { computeAngleDeg, computeDistanceCm, SCENE_UNITS_TO_CM, validateBoneNotesPayload } from '../src/utils/geometryMeasure.js'
 import { OSTEOLOGY_PINS, getPinsForBone, getPinsForModel } from '../src/data/osteologyPins.js'
 import { BP3D_PIN_POSITIONS } from '../src/data/osteologyPinsBp3d.js'
-import { getNeurovascularLink } from '../src/data/neurovascularLinks.js'
+import { NEUROVASCULAR_LINKS, getNeurovascularLink } from '../src/data/neurovascularLinks.js'
 import { getAttachedBoneIdsForMuscle, getMuscleAttachments } from '../src/data/muscleAttachments.js'
+import { splitGeometryByYGap } from '../src/utils/splitMergedMeshes.js'
 import {
   BP3D_EXTRA_FMA,
   BP3D_FMA_BY_BONE_ID,
@@ -39,7 +40,7 @@ import {
   getVerifiedFmaId,
   resolveBp3dBoneId,
 } from '../src/data/bp3dManifest.js'
-import { ANATOMY_SYSTEMS, getMultiSystemLabel } from '../src/data/multiSystemCatalog.js'
+import { ANATOMY_SYSTEMS, MULTI_SYSTEM_KEYS, getMultiSystemLabel } from '../src/data/multiSystemCatalog.js'
 import {
   createGpuStateTexture,
   setBatchPartState,
@@ -477,4 +478,77 @@ test('P5: BP3D 242 专属 50 标志点真实骨面采样与多系统双模式测
   st.setMultiQuizSystem('all')
   st.stopQuiz()
   assert.equal(useStore.getState().multiQuizTargetKey, null)
+})
+
+test('P6: larynx/肋软骨空隙拆分工具、器官神经血供全覆盖、外链有效性及扩展肌肉附着点', () => {
+  // 1. splitGeometryByYGap 正常拆分与边界保护
+  const pos = new Float32Array([
+    0, -1.0, 0,  1, -1.0, 0,  0, -0.8, 0, // lower tri (y in [-1, -0.8])
+    0,  0.8, 0,  1,  0.8, 0,  0,  1.0, 0, // upper tri (y in [0.8, 1.0])
+  ])
+  const norm = new Float32Array([
+    0, 0, 1,  0, 0, 1,  0, 0, 1,
+    0, 1, 0,  0, 1, 0,  0, 1, 0,
+  ])
+  const idx = new Uint16Array([0, 1, 2, 3, 4, 5])
+  const split = splitGeometryByYGap(pos, norm, idx)
+  assert.ok(split)
+  assert.equal(split.upper.triangleCount, 1)
+  assert.equal(split.lower.triangleCount, 1)
+  assert.ok(split.gapRatio > 0.7)
+  // 跨越空隙的三角形应拒绝拆分
+  const crossIdx = new Uint16Array([0, 1, 4, 3, 4, 5])
+  assert.equal(splitGeometryByYGap(pos, norm, crossIdx), null)
+  // 无显著空隙应返回 null
+  const tightPos = new Float32Array([
+    0, 0.0, 0,  1, 0.0, 0,  0, 0.5, 0,
+    0, 0.51, 0, 1, 0.51, 0, 0, 1.0, 0,
+  ])
+  assert.equal(splitGeometryByYGap(tightPos, null, idx), null)
+
+  // 2. 所有 34 个内脏器官（含 larynx）及 costal_cartilages 均有神经血供条目，且 relatedKeys 全部有效
+  assert.ok(MULTI_SYSTEM_KEYS.has('costal_cartilages'))
+  const organKeys = [
+    'adrenal_l', 'appendix', 'brain', 'brainstem', 'cerebellum', 'pituitary',
+    'eye_l', 'salivary_glands', 'tongue', 'pharynx', 'larynx', 'trachea',
+    'bronchi', 'lung_l', 'heart', 'thymus', 'esophagus', 'stomach', 'liver',
+    'gallbladder', 'pancreas', 'spleen', 'small_intestine', 'colon',
+    'kidney_l', 'ureter_l', 'bladder', 'prostate', 'reproductive',
+    'breast_l', 'uterus', 'ovary_l', 'fallopian_tubes', 'vagina',
+    'costal_cartilages', 'intercostals_l', 'neck_muscles_l', 'back_muscles_l', 'pelvic_floor',
+  ]
+  for (const key of organKeys) {
+    const nv = getNeurovascularLink(key)
+    assert.ok(nv, `缺少神经血供条目: ${key}`)
+    assert.ok(nv.nerveZh && nv.nerveEn && nv.arteryZh && nv.arteryEn && nv.actionZh && nv.actionEn)
+    for (const rk of nv.relatedKeys) {
+      assert.ok(MULTI_SYSTEM_KEYS.has(rk), `NEUROVASCULAR_LINKS.${key} 含无效 relatedKey: ${rk}`)
+    }
+  }
+  for (const [entryKey, nv] of Object.entries(NEUROVASCULAR_LINKS)) {
+    for (const rk of nv.relatedKeys) {
+      assert.ok(MULTI_SYSTEM_KEYS.has(rk), `NEUROVASCULAR_LINKS.${entryKey} 含无效 relatedKey: ${rk}`)
+    }
+  }
+
+  // 3. 扩展后的肌肉起止点覆盖 >= 80 块骨（含 24 肋骨、枕/颞/下颌/舌骨、椎骨与手足标志骨），全部 muscleKey 有效
+  const validBoneIds = new Set(bones.map((b) => b.id))
+  const coveredBones = bones.filter((b) => getMuscleAttachments(b.id))
+  assert.ok(coveredBones.length >= 80, `期望覆盖 >=80 块骨，实际 ${coveredBones.length}`)
+  for (const b of coveredBones) {
+    const att = getMuscleAttachments(b.id)
+    for (const item of [...att.origins, ...att.insertions]) {
+      assert.ok(MULTI_SYSTEM_KEYS.has(item.muscleKey), `${b.id} 含无效 muscleKey: ${item.muscleKey}`)
+    }
+  }
+  // 关键新增正反向镜像与肋骨分区
+  assert.equal(getMuscleAttachments('rib_r6').origins[1].muscleKey, 'chest_muscles_r')
+  assert.equal(getMuscleAttachments('rib_l8').origins[0].muscleKey, 'diaphragm')
+  assert.equal(getMuscleAttachments('rib_r12').origins[1].muscleKey, 'back_muscles_r')
+  assert.equal(getMuscleAttachments('coccyx').insertions[0].muscleKey, 'pelvic_floor')
+  for (const mk of ['pelvic_floor', 'hand_muscles_r', 'neck_muscles_r', 'intercostals_r', 'back_muscles_l', 'foot_muscles_l']) {
+    const attached = getAttachedBoneIdsForMuscle(mk)
+    assert.ok(attached.length >= 1, `缺失反向附着骨: ${mk}`)
+    for (const id of attached) assert.ok(validBoneIds.has(id), `${mk} 含无效骨 ID: ${id}`)
+  }
 })

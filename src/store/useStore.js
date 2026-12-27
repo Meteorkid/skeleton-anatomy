@@ -400,6 +400,7 @@ const useStore = create((set, get) => ({
   selectMultiPart: (part) => set((state) => ({
     selectedMultiPart: state.selectedMultiPart?.key === part?.key ? null : part,
   })),
+  hydrateMultiPart: (part) => set({ selectedMultiPart: part }),
   setHoveredLabel: (info) => set({ hoveredLabel: info }),
 
   selectBone: (id) => set((state) => {
@@ -437,6 +438,48 @@ const useStore = create((set, get) => ({
     inventoryMode: false,
     flyToTarget: id,
     cameraPreset: null,
+  }),
+
+  // 跨模型双向联动：从 CT 骨骼直达多系统肌肉（开启肌肉图层），或从多系统肌肉返回 CT 骨骼
+  jumpToMultiMuscle: (muscleKey, partsMeta = null) => set((state) => {
+    if (!muscleKey) return state
+    const targetMode = state.modelMode === 'female' ? 'female' : 'male'
+    return {
+      modelMode: targetMode,
+      selectedBone: null,
+      selectedExtra: null,
+      selectedPinId: null,
+      selectedMultiPart: partsMeta || { key: muscleKey, system: 'muscles', systemName: '肌肉系统', nameZh: muscleKey, nameEn: muscleKey },
+      systemStates: {
+        ...state.systemStates,
+        muscles: { ...state.systemStates.muscles, visible: true, opacity: Math.max(state.systemStates.muscles?.opacity || 0.72, 0.8) },
+      },
+      viewMode: 'normal',
+      explodeFactor: 0,
+      inventoryMode: false,
+      measureMode: 'off',
+      measurePoints: [],
+      contextMenu: null,
+      quizMode: false,
+      flyToTarget: null,
+      cameraPreset: { ...DEFAULT_CAMERA, id: 'anterior', key: ++presetCounter },
+    }
+  }),
+  jumpToSkeletonBone: (boneId) => set((state) => {
+    if (!boneId) return state
+    return {
+      modelMode: state.modelMode === 'bp3d' ? 'bp3d' : 'ct',
+      selectedBone: boneId,
+      selectedExtra: null,
+      selectedMultiPart: null,
+      selectedPinId: null,
+      inventoryMode: false,
+      measureMode: 'off',
+      measurePoints: [],
+      contextMenu: null,
+      flyToTarget: boneId,
+      cameraPreset: null,
+    }
   }),
 
   // 逐层剥离：隐藏当前选中的骨骼或多系统结构（支持撤销/重做）

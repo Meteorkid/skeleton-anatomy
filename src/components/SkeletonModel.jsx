@@ -33,6 +33,24 @@ const COLOR_DARK_BASE = new THREE.Color('#e6d9c3')
 const COLOR_LIGHT_BASE = new THREE.Color('#d6cab3')
 const COLOR_CARTILAGE_DARK = new THREE.Color('#7eb8da')
 const COLOR_CARTILAGE_LIGHT = new THREE.Color('#5a9bc4')
+
+// Visible Body / Complete Anatomy 风格解剖分区教学着色
+const REGION_COLORS_DARK = {
+  skull: new THREE.Color('#f4a261'),
+  ear_ossicles: new THREE.Color('#e76f51'),
+  vertebrae: new THREE.Color('#72b5e8'),
+  thorax: new THREE.Color('#8ac99c'),
+  upper_limb: new THREE.Color('#e9c46a'),
+  lower_limb: new THREE.Color('#b497d6'),
+}
+const REGION_COLORS_LIGHT = {
+  skull: new THREE.Color('#d97736'),
+  ear_ossicles: new THREE.Color('#c84d31'),
+  vertebrae: new THREE.Color('#3b82b6'),
+  thorax: new THREE.Color('#4d9364'),
+  upper_limb: new THREE.Color('#c99a2e'),
+  lower_limb: new THREE.Color('#7f5ea6'),
+}
 const COLOR_SELECTED = new THREE.Color('#ff9a62')
 const COLOR_EMISSIVE_SELECTED = new THREE.Color('#ff551a')
 const COLOR_NEIGHBOR = new THREE.Color('#f7d58b')
@@ -428,7 +446,14 @@ function applyMeshMaterials(meshRecords, state) {
       material.emissive.copy(COLOR_EMISSIVE_HOVERED)
       material.emissiveIntensity = isQuizFindPending ? 0.18 : 0.24
     } else {
-      material.color.copy(isCartilage ? cartilageBase : baseColor)
+      if (isCartilage) {
+        material.color.copy(cartilageBase)
+      } else if (viewMode === 'region') {
+        const palette = theme === 'dark' ? REGION_COLORS_DARK : REGION_COLORS_LIGHT
+        material.color.copy(palette[category] || baseColor)
+      } else {
+        material.color.copy(baseColor)
+      }
       material.emissive.copy(COLOR_BLACK)
       material.emissiveIntensity = 0
     }

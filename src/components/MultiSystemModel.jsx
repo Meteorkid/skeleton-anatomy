@@ -159,6 +159,7 @@ export default function MultiSystemModel({ sex = 'male', onHoverPointer, onOpenC
   const systemStates = useStore((s) => s.systemStates)
   const selectedMultiPart = useStore((s) => s.selectedMultiPart)
   const selectMultiPart = useStore((s) => s.selectMultiPart)
+  const hydrateMultiPart = useStore((s) => s.hydrateMultiPart)
   const setMultiParts = useStore((s) => s.setMultiParts)
   const clipPlane = useStore((s) => s.clipPlane)
   const hiddenMultiKeys = useStore((s) => s.hiddenMultiKeys)
@@ -185,10 +186,15 @@ export default function MultiSystemModel({ sex = 'male', onHoverPointer, onOpenC
         return acc
       }, {}),
     }
+    const pendingSel = useStore.getState().selectedMultiPart
+    if (pendingSel?.key) {
+      const matched = catalogParts.find((p) => p.key === pendingSel.key)
+      if (matched) hydrateMultiPart(matched)
+    }
     return () => {
       document.body.style.cursor = 'default'
     }
-  }, [cloned, sex, setMultiParts])
+  }, [cloned, sex, setMultiParts, hydrateMultiPart])
 
   useEffect(() => {
     applyMultiMaterials(recordsRef.current, {
@@ -200,15 +206,32 @@ export default function MultiSystemModel({ sex = 'male', onHoverPointer, onOpenC
     })
   }, [cloned, systemStates, selectedMultiPart, clipPlane, hiddenMultiKeys])
 
+  // 半透明皮肤（opacity < 0.5）下点击自动穿透至深层可见肌肉/器官/血管
+  const pickDeepTarget = (e) => {
+    const skinCfg = useStore.getState().systemStates.skin
+    const skipSkin = Boolean(skinCfg && skinCfg.opacity < 0.5)
+    if (Array.isArray(e.intersections) && e.intersections.length > 0) {
+      for (const hit of e.intersections) {
+        const obj = hit.object
+        const info = obj?.userData?.__multiInfo
+        if (!obj?.visible || !info) continue
+        if (skipSkin && info.system === 'skin') continue
+        return { info, point: hit.point }
+      }
+    }
+    const fallback = e.object?.userData?.__multiInfo
+    return e.object?.visible && fallback ? { info: fallback, point: e.point } : null
+  }
+
   const handleClick = useCallback(
     (e) => {
-      if (!e.object?.visible) return
-      const info = e.object.userData?.__multiInfo
-      if (!info) return
+      const picked = pickDeepTarget(e)
+      if (!picked) return
+      const { info, point } = picked
       e.stopPropagation()
       closeContextMenu()
       if (useStore.getState().measureMode !== 'off') {
-        addMeasurePoint({ p: [e.point.x, e.point.y, e.point.z], label: info.nameZh })
+        addMeasurePoint({ p: [point.x, point.y, point.z], label: info.nameZh })
         return
       }
       selectMultiPart(info)

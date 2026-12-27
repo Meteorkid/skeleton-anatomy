@@ -5,6 +5,7 @@ import { getBoneMeta } from '../data/boneAnatomyMeta'
 import { getVerifiedFmaId } from '../data/bp3dManifest'
 import { getPinsForBone } from '../data/osteologyPins'
 import { getNeurovascularLink } from '../data/neurovascularLinks'
+import { getAttachedBoneIdsForMuscle, getMuscleAttachments } from '../data/muscleAttachments'
 import { ANATOMY_SYSTEMS } from '../data/multiSystemCatalog'
 import { EAR_OSSICLE_IDS, ESTIMATED_BONE_IDS, getPairedBoneId } from '../utils/meshBoneMap'
 
@@ -30,6 +31,8 @@ export default function InfoPanel({ locale = 'zh' }) {
   const hideMultiPart = useStore((s) => s.hideMultiPart)
   const selectMultiPart = useStore((s) => s.selectMultiPart)
   const focusBone = useStore((s) => s.focusBone)
+  const jumpToMultiMuscle = useStore((s) => s.jumpToMultiMuscle)
+  const jumpToSkeletonBone = useStore((s) => s.jumpToSkeletonBone)
   const boneNotes = useStore((s) => s.boneNotes)
   const setBoneNote = useStore((s) => s.setBoneNote)
   const noteFocusSeq = useStore((s) => s.noteFocusSeq)
@@ -76,6 +79,9 @@ export default function InfoPanel({ locale = 'zh' }) {
         .map((k) => multiParts.find((p) => p.key === k || p.key.toLowerCase().replace(/\s+/g, '_') === k))
         .filter(Boolean)
       : []
+    const attachedBones = getAttachedBoneIdsForMuscle(selectedMultiPart.key)
+      .map((id) => getBoneById(id))
+      .filter(Boolean)
 
     return (
       <div id="skeleton-info-panel" className={`info-panel ${infoPanelOpen ? 'open' : ''}`}>
@@ -132,6 +138,24 @@ export default function InfoPanel({ locale = 'zh' }) {
           </div>
         )}
 
+        {attachedBones.length > 0 && (
+          <div className="info-section">
+            <h4>{isZh ? `附着骨骼 · 跳转 3D 骨骼 (${attachedBones.length})` : `Attached Bones · Jump to Skeleton (${attachedBones.length})`}</h4>
+            <div className="info-chip-list">
+              {attachedBones.map((b) => (
+                <button
+                  key={b.id}
+                  type="button"
+                  className="info-link-chip attach-origin"
+                  onClick={() => jumpToSkeletonBone(b.id)}
+                >
+                  🦴 {isZh ? b.nameZh : b.nameEn}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
         <div className="info-section">
           <h4>{isZh ? '结构键名' : 'Structure Key'}</h4>
           <p className="info-id">{selectedMultiPart.key}</p>
@@ -181,6 +205,7 @@ export default function InfoPanel({ locale = 'zh' }) {
   const meta = bone ? getBoneMeta(bone.id) : null
   const fmaId = bone ? getVerifiedFmaId(bone.id) : null
   const bonePins = bone ? getPinsForBone(bone.id) : []
+  const attachments = bone ? getMuscleAttachments(bone.id) : null
   const pairedId = bone ? getPairedBoneId(bone.id, ALL_BONE_IDS) : null
   const pairedBone = pairedId ? getBoneById(pairedId) : null
   const estimatedSet = modelMode === 'bp3d' ? EAR_OSSICLE_SET : ESTIMATED_BONE_IDS
@@ -331,6 +356,48 @@ export default function InfoPanel({ locale = 'zh' }) {
               </button>
             ))}
           </div>
+        </div>
+      )}
+
+      {attachments && (attachments.origins.length > 0 || attachments.insertions.length > 0) && (
+        <div className="info-section">
+          <h4>{isZh ? '肌肉起止点（点击切换肌肉视图）' : 'Muscle Attachments (Jump to Muscle)'}</h4>
+          {attachments.origins.length > 0 && (
+            <div className="attach-group">
+              <span className="attach-label origin">{isZh ? '起点 Origin' : 'Origin'}</span>
+              <div className="info-chip-list">
+                {attachments.origins.map((m) => (
+                  <button
+                    key={`o-${m.nameEn}`}
+                    type="button"
+                    className="info-link-chip attach-origin"
+                    onClick={() => jumpToMultiMuscle(m.muscleKey)}
+                    title={isZh ? '切换至多系统模型并高亮该肌群' : 'Open multi-system model & highlight muscle'}
+                  >
+                    {isZh ? m.nameZh : m.nameEn}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+          {attachments.insertions.length > 0 && (
+            <div className="attach-group">
+              <span className="attach-label insertion">{isZh ? '止点 Insertion' : 'Insertion'}</span>
+              <div className="info-chip-list">
+                {attachments.insertions.map((m) => (
+                  <button
+                    key={`i-${m.nameEn}`}
+                    type="button"
+                    className="info-link-chip attach-insertion"
+                    onClick={() => jumpToMultiMuscle(m.muscleKey)}
+                    title={isZh ? '切换至多系统模型并高亮该肌群' : 'Open multi-system model & highlight muscle'}
+                  >
+                    {isZh ? m.nameZh : m.nameEn}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 

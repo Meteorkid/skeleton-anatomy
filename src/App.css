@@ -2178,3 +2178,105 @@ body {
 .bookmark-empty p {
   margin-bottom: 8px;
 }
+
+/* ========== 解剖分区着色图例 & 横断面层位徽章 ========== */
+.viewport-badges {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 11;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.clip-level-badge,
+.region-legend {
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: rgba(20, 20, 37, 0.88);
+  border: 1px solid var(--border-hover);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(8px);
+  color: var(--text-primary);
+  font-size: 11px;
+}
+
+[data-theme="light"] .clip-level-badge,
+[data-theme="light"] .region-legend {
+  background: rgba(255, 255, 255, 0.92);
+}
+
+.clip-level-badge strong {
+  color: #38bdf8;
+}
+
+[data-theme="light"] .clip-level-badge strong {
+  color: #0284c7;
+}
+
+.region-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.region-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.region-legend-item i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+/* ========== 肌肉起止点 & 跨模型跳转标签 ========== */
+.attach-group {
+  margin-top: 6px;
+}
+
+.attach-label {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 700;
+  margin-bottom: 4px;
+  letter-spacing: 0.03em;
+}
+
+.attach-label.origin {
+  color: #f87171;
+}
+
+.attach-label.insertion {
+  color: #60a5fa;
+}
+
+.attach-origin {
+  border-color: rgba(248, 113, 113, 0.48);
+}
+
+.attach-insertion {
+  border-color: rgba(96, 165, 250, 0.48);
+}
+
+.quiz-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin-right: 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-family: inherit;
+  border: 1px solid var(--border-hover);
+  background: var(--surface-hover);
+  color: var(--text-muted);
+}

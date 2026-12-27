@@ -357,6 +357,14 @@ export default function ViewportToolbar({ locale = 'zh', poseGetterRef }) {
               </button>
               <button
                 type="button"
+                className={`toolbar-btn ${viewMode === 'region' ? 'active' : ''}`}
+                onClick={() => setViewMode(viewMode === 'region' ? 'normal' : 'region')}
+                title={isZh ? '按六大解剖分区教学着色（颅骨/脊柱/胸廓/上肢/下肢/听小骨）' : 'Color-code bones by anatomical region'}
+              >
+                {isZh ? '着色' : 'Region'}
+              </button>
+              <button
+                type="button"
                 className={`toolbar-btn ${viewMode === 'isolate' ? 'active' : ''}`}
                 onClick={() => setViewMode(viewMode === 'isolate' ? 'normal' : 'isolate')}
                 disabled={!selectedBone}

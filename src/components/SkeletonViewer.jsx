@@ -99,6 +99,61 @@ function SceneBridge({ controlsRef, poseGetterRef }) {
   return null
 }
 
+const REGION_LEGEND = [
+  { id: 'skull', zh: '颅骨', en: 'Skull', dark: '#f4a261', light: '#d97736' },
+  { id: 'vertebrae', zh: '脊柱', en: 'Spine', dark: '#72b5e8', light: '#3b82b6' },
+  { id: 'thorax', zh: '胸廓', en: 'Thorax', dark: '#8ac99c', light: '#4d9364' },
+  { id: 'upper_limb', zh: '上肢', en: 'Upper', dark: '#e9c46a', light: '#c99a2e' },
+  { id: 'lower_limb', zh: '下肢', en: 'Lower', dark: '#b497d6', light: '#7f5ea6' },
+]
+
+function getAxialLevelLabel(pos, isZh) {
+  // 世界 Y ∈ [-1.92, 6.45]
+  const y = -1.92 + (6.45 - (-1.92)) * pos
+  if (y >= 5.35) return isZh ? '颅脑 / 面颅层' : 'Cranial Level'
+  if (y >= 4.75) return isZh ? '颈椎 / 胸廓上口层' : 'Cervical / Thoracic Inlet'
+  if (y >= 3.55) return isZh ? '胸廓 / 纵隔层' : 'Thoracic / Mediastinal'
+  if (y >= 2.8) return isZh ? '腰腹层 (L1–L5)' : 'Lumbar / Abdominal'
+  if (y >= 2.1) return isZh ? '骨盆 / 髋关节层' : 'Pelvis / Hip Level'
+  if (y >= 0.75) return isZh ? '大腿 / 股骨干层' : 'Thigh / Femur Shaft'
+  if (y >= 0.1) return isZh ? '膝关节层' : 'Knee Joint Level'
+  if (y >= -1.2) return isZh ? '小腿 / 胫腓骨层' : 'Leg / Tibia-Fibula'
+  return isZh ? '踝足层' : 'Ankle / Foot Level'
+}
+
+function ViewportBadges({ locale = 'zh' }) {
+  const isZh = locale !== 'en'
+  const modelMode = useStore((s) => s.modelMode)
+  const viewMode = useStore((s) => s.viewMode)
+  const clipPlane = useStore((s) => s.clipPlane)
+  const theme = useStore((s) => s.theme)
+  const isMulti = modelMode === 'male' || modelMode === 'female'
+
+  const showLegend = !isMulti && viewMode === 'region'
+  const showLevel = clipPlane?.axis === 'y'
+  if (!showLegend && !showLevel) return null
+
+  return (
+    <div className="viewport-badges" aria-live="polite">
+      {showLevel && (
+        <div className="clip-level-badge">
+          {isZh ? '横断面：' : 'Axial: '}<strong>{getAxialLevelLabel(clipPlane.position, isZh)}</strong>
+        </div>
+      )}
+      {showLegend && (
+        <div className="region-legend">
+          {REGION_LEGEND.map((item) => (
+            <span key={item.id} className="region-legend-item">
+              <i style={{ background: theme === 'dark' ? item.dark : item.light }} />
+              {isZh ? item.zh : item.en}
+            </span>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
 function PinDetailBanner({ locale = 'zh' }) {
   const isZh = locale !== 'en'
   const selectedPinId = useStore((s) => s.selectedPinId)
@@ -337,6 +392,7 @@ export default function SkeletonViewer({
       </div>
 
       <LoadingOverlay locale={locale} />
+      <ViewportBadges locale={locale} />
       <PinDetailBanner locale={locale} />
       <MeasureHud locale={locale} />
       <ContextMenu locale={locale} />

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import useStore, { getQuizPool } from '../store/useStore'
 import { bones, getBoneById, boneCategories } from '../data/boneData'
 import { getBoneMeta } from '../data/boneAnatomyMeta'
@@ -79,6 +79,33 @@ function QuizBody({
     quizModeType === 'relation' ||
     quizModeType === 'clinical' ||
     (quizModeType === 'identify' && quizInputMode === 'choice')
+
+  // Anki 式键盘快捷键：1–4 选答案、H 切换提示、Enter 进入下一题
+  useEffect(() => {
+    const onKey = (e) => {
+      const tag = e.target?.tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      if (e.key === 'h' || e.key === 'H') {
+        setShowHint((v) => !v)
+        return
+      }
+      if (e.key === 'Enter' && quizResult) {
+        e.preventDefault()
+        nextQuizBone()
+        return
+      }
+      if (showOptions && !quizResult && /^[1-4]$/.test(e.key)) {
+        const idx = Number(e.key) - 1
+        const optId = quizOptions[idx]
+        if (optId) {
+          submitQuizAttempt(optId === answerId, optId)
+        }
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [showOptions, quizResult, quizOptions, answerId, submitQuizAttempt, nextQuizBone])
 
   return (
     <>
@@ -188,7 +215,7 @@ function QuizBody({
 
       {showOptions && (
         <div className="quiz-options">
-          {quizOptions.map((optId) => {
+          {quizOptions.map((optId, idx) => {
             const opt = getBoneById(optId)
             if (!opt) return null
             const optMeta = getBoneMeta(optId)
@@ -205,7 +232,7 @@ function QuizBody({
                 disabled={!!quizResult}
                 onClick={() => handleChoiceSubmit(optId)}
               >
-                <span className="opt-zh">{isZh ? opt.nameZh : opt.nameEn}</span>
+                <span className="opt-zh"><kbd className="quiz-kbd">{idx + 1}</kbd>{isZh ? opt.nameZh : opt.nameEn}</span>
                 <span className="opt-en">{isZh ? opt.nameEn : opt.nameZh}{optMeta?.latinName ? ` · ${optMeta.latinName}` : ''}</span>
               </button>
             )

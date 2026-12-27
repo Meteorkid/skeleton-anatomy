@@ -1,7 +1,7 @@
 // 视图状态 URL 序列化 / 反序列化（用于分享链接与本地书签导览）
 
 const VALID_MODELS = new Set(['ct', 'bp3d', 'male', 'female'])
-const VALID_VIEW_MODES = new Set(['normal', 'ghost', 'isolate'])
+const VALID_VIEW_MODES = new Set(['normal', 'ghost', 'isolate', 'region'])
 const VALID_AXES = new Set(['none', 'x', 'y', 'z'])
 const VALID_CATEGORIES = new Set(['skull', 'vertebrae', 'thorax', 'upper_limb', 'lower_limb', 'ear_ossicles'])
 

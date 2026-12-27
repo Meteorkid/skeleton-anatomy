@@ -30,6 +30,7 @@ import { getCategoryMastery, getDueBoneIds, gradeSrsCard, migrateWrongListToSrs 
 import { computeAngleDeg, computeDistanceCm, SCENE_UNITS_TO_CM, validateBoneNotesPayload } from '../src/utils/geometryMeasure.js'
 import { OSTEOLOGY_PINS, getPinsForBone } from '../src/data/osteologyPins.js'
 import { getNeurovascularLink } from '../src/data/neurovascularLinks.js'
+import { getAttachedBoneIdsForMuscle, getMuscleAttachments } from '../src/data/muscleAttachments.js'
 import {
   BP3D_EXTRA_FMA,
   BP3D_FMA_BY_BONE_ID,
@@ -408,4 +409,32 @@ test('P3: 英文医学临床要点/题干齐备、50 个标志点解剖顺序正
   assert.notEqual(useStore.getState().quizPinId, pinId)
   st.stopQuiz()
   st.setQuizModeType('identify')
+})
+
+test('P4: 肌肉起止点双语映射、左右镜像、跨模型跳转与 region 着色 URL 编解码正确', () => {
+  const validBoneIds = new Set(bones.map((b) => b.id))
+  const femAtt = getMuscleAttachments('femur_l')
+  assert.ok(femAtt.origins.length >= 2 && femAtt.insertions.length >= 2)
+  const femAttR = getMuscleAttachments('femur_r')
+  assert.equal(femAttR.insertions[0].muscleKey, 'gluteal_r')
+
+  for (const key of ['deltoid_l', 'quadriceps_r', 'hamstrings_l', 'calf_r', 'diaphragm']) {
+    const attached = getAttachedBoneIdsForMuscle(key)
+    assert.ok(attached.length >= 1, `缺失肌肉反向附着骨: ${key}`)
+    for (const id of attached) assert.ok(validBoneIds.has(id), `无效骨 ID: ${id}`)
+  }
+
+  // region 视图模式可被 URL 编码与安全解码
+  const qs = encodeViewState({ modelMode: 'ct', viewMode: 'region' })
+  assert.equal(decodeViewState(qs).viewMode, 'region')
+
+  // 跨模型双向跳转
+  const st = useStore.getState()
+  st.jumpToMultiMuscle('deltoid_l')
+  assert.equal(useStore.getState().modelMode, 'male')
+  assert.equal(useStore.getState().systemStates.muscles.visible, true)
+  assert.equal(useStore.getState().selectedMultiPart.key, 'deltoid_l')
+  st.jumpToSkeletonBone('humerus_l')
+  assert.equal(useStore.getState().modelMode, 'ct')
+  assert.equal(useStore.getState().selectedBone, 'humerus_l')
 })

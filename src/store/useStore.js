@@ -8,6 +8,9 @@ import {
 import { DEFAULT_CAMERA, MESH_BACKED_BONE_IDS } from '../utils/meshBoneMap.js'
 import { INVENTORY_CAMERA } from '../utils/inventoryLayout.js'
 import { getDueBoneIds, gradeSrsCard, migrateWrongListToSrs } from '../utils/srsEngine.js'
+import { validateBoneNotesPayload } from '../utils/geometryMeasure.js'
+
+const VALID_BONE_ID_SET = new Set(bones.map((b) => b.id))
 
 const hasStorage = typeof localStorage !== 'undefined'
 
@@ -73,10 +76,20 @@ function loadSavedViews() {
   }
 }
 
+function loadBoneNotes() {
+  try {
+    const parsed = JSON.parse(readStorage('boneNotes', '{}'))
+    return validateBoneNotesPayload(parsed, VALID_BONE_ID_SET)
+  } catch {
+    return {}
+  }
+}
+
 const savedScore = loadSavedScore()
 const savedWrongList = loadWrongList()
 const savedSrsMap = loadSrsMap(savedWrongList)
 const savedViewsList = loadSavedViews()
+const savedBoneNotes = loadBoneNotes()
 
 const DEFAULT_CLIP_PLANE = { axis: 'none', position: 0.5, invert: false }
 const MAX_HISTORY = 40
@@ -260,6 +273,15 @@ const useStore = create((set, get) => ({
   savedViews: savedViewsList,
   captureRequestSeq: 0,
 
+  // 3D 测量（测距/测角）、演示转盘、右键菜单与个人学习笔记
+  measureMode: 'off', // 'off' | 'distance' | 'angle'
+  measurePoints: [], // [{ p: [x, y, z], label: '' }]
+  presentMode: false,
+  presentAutoRotate: true,
+  contextMenu: null,
+  boneNotes: savedBoneNotes,
+  noteFocusSeq: 0,
+
   // 相机飞行动画
   flyToTarget: null,
   cameraPreset: null,
@@ -319,6 +341,9 @@ const useStore = create((set, get) => ({
       hiddenMultiKeys: [],
       historyPast: [],
       historyFuture: [],
+      measureMode: 'off',
+      measurePoints: [],
+      contextMenu: null,
       quizMode: isMulti ? false : state.quizMode,
       quizBone: isMulti ? null : state.quizBone,
       quizResult: isMulti ? null : state.quizResult,
@@ -497,6 +522,69 @@ const useStore = create((set, get) => ({
   }),
   requestCapture: () => set((s) => ({ captureRequestSeq: s.captureRequestSeq + 1 })),
 
+  // 3D 空间测量工具（测距 2 点 / 测角 3 点）
+  setMeasureMode: (mode) => set((state) => {
+    const next = state.measureMode === mode ? 'off' : mode
+    return {
+      measureMode: next,
+      measurePoints: [],
+      contextMenu: null,
+      inventoryMode: next !== 'off' ? false : state.inventoryMode,
+    }
+  }),
+  addMeasurePoint: (point) => set((state) => {
+    if (state.measureMode === 'off' || !point?.p) return state
+    const maxPts = state.measureMode === 'angle' ? 3 : 2
+    const nextPoints = state.measurePoints.length >= maxPts
+      ? [point]
+      : [...state.measurePoints, point]
+    return { measurePoints: nextPoints }
+  }),
+  clearMeasurePoints: () => set({ measurePoints: [] }),
+
+  // 课堂演示 / 自动转盘模式
+  togglePresentMode: () => set((state) => {
+    const next = !state.presentMode
+    return {
+      presentMode: next,
+      presentAutoRotate: next ? true : state.presentAutoRotate,
+      sidebarOpen: false,
+      infoPanelOpen: false,
+      contextMenu: null,
+    }
+  }),
+  setPresentAutoRotate: (value) => set({ presentAutoRotate: Boolean(value) }),
+
+  // 右键上下文菜单
+  openContextMenu: (menu) => set({ contextMenu: menu }),
+  closeContextMenu: () => set({ contextMenu: null }),
+
+  // 每骨个人学习笔记（本地持久化 + JSON 导入校验）
+  setBoneNote: (boneId, text) => set((state) => {
+    if (!boneId || !VALID_BONE_ID_SET.has(boneId)) return state
+    const next = { ...state.boneNotes }
+    const trimmed = typeof text === 'string' ? text.trim().slice(0, 2000) : ''
+    if (!trimmed) {
+      delete next[boneId]
+    } else {
+      next[boneId] = typeof text === 'string' ? text.slice(0, 2000) : ''
+    }
+    writeStorage('boneNotes', JSON.stringify(next))
+    return { boneNotes: next }
+  }),
+  importBoneNotes: (rawObj, mode = 'merge') => {
+    const validated = validateBoneNotesPayload(rawObj, VALID_BONE_ID_SET)
+    const count = Object.keys(validated).length
+    if (count === 0) return 0
+    set((state) => {
+      const next = mode === 'replace' ? validated : { ...state.boneNotes, ...validated }
+      writeStorage('boneNotes', JSON.stringify(next))
+      return { boneNotes: next }
+    })
+    return count
+  },
+  requestFocusNote: () => set((s) => ({ noteFocusSeq: s.noteFocusSeq + 1, infoPanelOpen: true, sidebarOpen: false })),
+
   clearFlyTarget: () => set({ flyToTarget: null }),
   flyToPreset: (preset) => set({
     flyToTarget: null,
@@ -513,6 +601,9 @@ const useStore = create((set, get) => ({
     hiddenBoneIds: [],
     hiddenMultiKeys: [],
     selectedPinId: null,
+    measureMode: 'off',
+    measurePoints: [],
+    contextMenu: null,
     cameraPreset: { ...DEFAULT_CAMERA, id: 'reset', key: ++presetCounter },
   })),
   clearCameraPreset: () => set({ cameraPreset: null }),
@@ -532,6 +623,8 @@ const useStore = create((set, get) => ({
       inventoryMode: next,
       explodeFactor: next ? 0 : state.explodeFactor,
       clipPlane: next ? DEFAULT_CLIP_PLANE : state.clipPlane,
+      measureMode: next ? 'off' : state.measureMode,
+      measurePoints: next ? [] : state.measurePoints,
       flyToTarget: null,
       cameraPreset: next
         ? { ...INVENTORY_CAMERA, key: ++presetCounter }
@@ -579,6 +672,9 @@ const useStore = create((set, get) => ({
       quizWrongBone: null,
       selectedBone: null,
       inventoryMode: false,
+      measureMode: 'off',
+      measurePoints: [],
+      contextMenu: null,
       viewMode: 'normal',
       flyToTarget: quizModeType === 'identify' || quizModeType === 'relation' ? boneId : null,
       cameraPreset: quizModeType === 'find' || quizModeType === 'clinical'

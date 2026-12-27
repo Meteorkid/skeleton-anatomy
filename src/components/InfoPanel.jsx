@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import useStore from '../store/useStore'
 import { bones, getBoneById, boneCategories } from '../data/boneData'
 import { getBoneMeta } from '../data/boneAnatomyMeta'
@@ -29,6 +30,20 @@ export default function InfoPanel({ locale = 'zh' }) {
   const hideMultiPart = useStore((s) => s.hideMultiPart)
   const selectMultiPart = useStore((s) => s.selectMultiPart)
   const focusBone = useStore((s) => s.focusBone)
+  const boneNotes = useStore((s) => s.boneNotes)
+  const setBoneNote = useStore((s) => s.setBoneNote)
+  const noteFocusSeq = useStore((s) => s.noteFocusSeq)
+  const noteInputRef = useRef(null)
+  const lastNoteSeqRef = useRef(noteFocusSeq)
+
+  useEffect(() => {
+    if (noteFocusSeq === lastNoteSeqRef.current) return
+    lastNoteSeqRef.current = noteFocusSeq
+    if (noteInputRef.current) {
+      noteInputRef.current.scrollIntoView({ block: 'center', behavior: 'smooth' })
+      noteInputRef.current.focus()
+    }
+  }, [noteFocusSeq, selectedBone])
 
   // 多系统男/女模型结构详情
   if (modelMode === 'male' || modelMode === 'female') {
@@ -267,6 +282,34 @@ export default function InfoPanel({ locale = 'zh' }) {
       <div className="info-section">
         <h4>{isZh ? '位置与功能' : 'Overview'}</h4>
         <p>{isZh ? bone.descriptionZh : bone.descriptionEn}</p>
+      </div>
+
+      <div className="info-section info-note-section">
+        <div className="info-note-head">
+          <h4>{isZh ? '个人学习笔记' : 'Study Notes'}</h4>
+          {boneNotes[bone.id] && (
+            <button
+              type="button"
+              className="info-note-clear"
+              onClick={() => setBoneNote(bone.id, '')}
+            >
+              {isZh ? '清空' : 'Clear'}
+            </button>
+          )}
+        </div>
+        <textarea
+          ref={noteInputRef}
+          className="info-note-input"
+          rows={3}
+          maxLength={2000}
+          value={boneNotes[bone.id] || ''}
+          onChange={(e) => setBoneNote(bone.id, e.target.value)}
+          placeholder={isZh ? '记录易错点、口诀或临床关联（自动保存本地）...' : 'Jot down mnemonics or exam notes (auto-saved locally)...'}
+          aria-label={isZh ? '个人学习笔记' : 'Study notes'}
+        />
+        <div className="info-note-foot">
+          <span>{(boneNotes[bone.id] || '').length}/2000</span>
+        </div>
       </div>
 
       {bonePins.length > 0 && (

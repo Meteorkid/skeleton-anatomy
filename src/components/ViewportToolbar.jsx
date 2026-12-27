@@ -44,6 +44,9 @@ export default function ViewportToolbar({ locale = 'zh', poseGetterRef }) {
   const deleteViewBookmark = useStore((s) => s.deleteViewBookmark)
   const applyViewSnapshot = useStore((s) => s.applyViewSnapshot)
   const requestCapture = useStore((s) => s.requestCapture)
+  const measureMode = useStore((s) => s.measureMode)
+  const setMeasureMode = useStore((s) => s.setMeasureMode)
+  const togglePresentMode = useStore((s) => s.togglePresentMode)
   const flyToPreset = useStore((s) => s.flyToPreset)
   const resetView = useStore((s) => s.resetView)
 
@@ -215,6 +218,15 @@ export default function ViewportToolbar({ locale = 'zh', poseGetterRef }) {
           </button>
           <button
             type="button"
+            className="toolbar-btn toolbar-btn-compact"
+            onClick={togglePresentMode}
+            title={isZh ? '课堂演示模式 / 自动环绕旋转 (快捷键 P)' : 'Presentation turntable mode (P)'}
+            aria-label={isZh ? '课堂演示模式' : 'Presentation mode'}
+          >
+            🎬
+          </button>
+          <button
+            type="button"
             className="toolbar-btn toolbar-reset"
             onClick={resetView}
             title={isZh ? '重置视角、剖面、拆解与显隐 (快捷键 R)' : 'Reset camera, clipping, explode, and visibility (R)'}
@@ -309,6 +321,26 @@ export default function ViewportToolbar({ locale = 'zh', poseGetterRef }) {
               </button>
             </>
           )}
+        </div>
+
+        <span className="toolbar-divider" aria-hidden="true" />
+        <div className="toolbar-group toolbar-measure" aria-label={isZh ? '空间测量' : 'Measurement'}>
+          <button
+            type="button"
+            className={`toolbar-btn toolbar-btn-compact ${measureMode === 'distance' ? 'active' : ''}`}
+            onClick={() => setMeasureMode('distance')}
+            title={isZh ? '两点空间测距（按成人参考身高 170 cm 估算）' : 'Two-point distance (est. 170 cm stature)'}
+          >
+            {isZh ? '测距' : 'Dist'}
+          </button>
+          <button
+            type="button"
+            className={`toolbar-btn toolbar-btn-compact ${measureMode === 'angle' ? 'active' : ''}`}
+            onClick={() => setMeasureMode('angle')}
+            title={isZh ? '三点夹角测量（∠ABC，B 为顶点）' : 'Three-point angle (∠ABC)'}
+          >
+            {isZh ? '测角' : 'Angle'}
+          </button>
         </div>
 
         {!isMultiSystem && (

@@ -3,7 +3,7 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { useGLTF } from '@react-three/drei'
 import * as THREE from 'three'
 import useStore from '../store/useStore'
-import { bones } from '../data/boneData'
+import { bones, getBoneById } from '../data/boneData'
 import { getArticulatingBoneIds } from '../data/boneAnatomyMeta'
 import { getBp3dExtraInfo, resolveBp3dBoneId } from '../data/bp3dManifest'
 import { getBonePositions } from '../utils/bonePositions'
@@ -462,7 +462,7 @@ function stepQuizPulse(meshRecords, quizBone, intensity) {
   }
 }
 
-function GLBSkeleton({ modelMode, onHoverPointer, onBoneSelect }) {
+function GLBSkeleton({ modelMode, onHoverPointer, onBoneSelect, onOpenContextMenu }) {
   const isBp3d = modelMode === 'bp3d'
   const path = isBp3d ? BP3D_MODEL_PATH : CT_MODEL_PATH
   const { scene } = useGLTF(path, false, true)
@@ -486,9 +486,12 @@ function GLBSkeleton({ modelMode, onHoverPointer, onBoneSelect }) {
   const quizWrongBone = useStore((s) => s.quizWrongBone)
 
   const selectBoneAndFly = useStore((s) => s.selectBoneAndFly)
+  const focusBone = useStore((s) => s.focusBone)
   const selectExtra = useStore((s) => s.selectExtra)
   const submitQuizAttempt = useStore((s) => s.submitQuizAttempt)
   const setHovered = useStore((s) => s.setHovered)
+  const addMeasurePoint = useStore((s) => s.addMeasurePoint)
+  const closeContextMenu = useStore((s) => s.closeContextMenu)
 
   const groupRef = useRef()
   const meshRecordsRef = useRef([])
@@ -607,7 +610,15 @@ function GLBSkeleton({ modelMode, onHoverPointer, onBoneSelect }) {
     (e) => {
       if (!e.object?.visible) return
       e.stopPropagation()
+      closeContextMenu()
       const hit = resolveHitTarget(e.object, e.point, isBp3d)
+      if (useStore.getState().measureMode !== 'off') {
+        const label = hit?.kind === 'bone'
+          ? (getBoneById(hit.boneId)?.nameZh || '')
+          : (hit?.extra?.nameZh || '')
+        addMeasurePoint({ p: [e.point.x, e.point.y, e.point.z], label })
+        return
+      }
       if (!hit) return
 
       if (hit.kind === 'extra') {
@@ -627,7 +638,45 @@ function GLBSkeleton({ modelMode, onHoverPointer, onBoneSelect }) {
       selectBoneAndFly(hit.boneId)
       if (onBoneSelect) onBoneSelect(hit.boneId)
     },
-    [isBp3d, quizMode, quizModeType, quizResult, quizBone, submitQuizAttempt, selectBoneAndFly, selectExtra, onBoneSelect]
+    [isBp3d, quizMode, quizModeType, quizResult, quizBone, submitQuizAttempt, selectBoneAndFly, selectExtra, onBoneSelect, addMeasurePoint, closeContextMenu]
+  )
+
+  const handleDoubleClick = useCallback(
+    (e) => {
+      if (!e.object?.visible) return
+      if (useStore.getState().measureMode !== 'off') return
+      if (useStore.getState().quizMode && !useStore.getState().quizResult) return
+      e.stopPropagation()
+      const hit = resolveHitTarget(e.object, e.point, isBp3d)
+      if (hit?.kind === 'bone') {
+        focusBone(hit.boneId)
+        if (onBoneSelect) onBoneSelect(hit.boneId)
+      }
+    },
+    [isBp3d, focusBone, onBoneSelect]
+  )
+
+  const handleContextMenu = useCallback(
+    (e) => {
+      if (!e.object?.visible) return
+      e.nativeEvent?.preventDefault?.()
+      e.stopPropagation()
+      const hit = resolveHitTarget(e.object, e.point, isBp3d)
+      if (hit?.kind !== 'bone' || !onOpenContextMenu) return
+      const bone = getBoneById(hit.boneId)
+      if (!bone) return
+      onOpenContextMenu(
+        {
+          kind: 'bone',
+          id: bone.id,
+          labelZh: bone.nameZh,
+          labelEn: bone.nameEn,
+        },
+        e.clientX,
+        e.clientY
+      )
+    },
+    [isBp3d, onOpenContextMenu]
   )
 
   const handlePointerMove = useCallback(
@@ -692,6 +741,8 @@ function GLBSkeleton({ modelMode, onHoverPointer, onBoneSelect }) {
       ref={groupRef}
       object={cloned}
       onClick={handleClick}
+      onDoubleClick={handleDoubleClick}
+      onContextMenu={handleContextMenu}
       onPointerMove={handlePointerMove}
       onPointerOut={handlePointerOut}
     />
@@ -818,6 +869,7 @@ function ClippingGuide() {
 // 3D 骨性标志大头针（仅在未爆炸、未陈列且开启 Pins 时展示，点击弹出定义卡）
 function LandmarkPins({ onHoverPointer }) {
   const showPins = useStore((s) => s.showPins)
+  const measureMode = useStore((s) => s.measureMode)
   const selectedPinId = useStore((s) => s.selectedPinId)
   const selectedBone = useStore((s) => s.selectedBone)
   const inventoryMode = useStore((s) => s.inventoryMode)
@@ -828,6 +880,7 @@ function LandmarkPins({ onHoverPointer }) {
 
   if (!showPins || inventoryMode || explodeFactor > 0.01) return null
   const hiddenSet = new Set(hiddenBoneIds)
+  const measuring = measureMode !== 'off'
 
   return (
     <group>
@@ -842,12 +895,12 @@ function LandmarkPins({ onHoverPointer }) {
             key={pin.id}
             position={pin.pos}
             renderOrder={3}
-            onClick={(e) => {
+            onClick={measuring ? undefined : (e) => {
               e.stopPropagation()
               focusBone(pin.boneId)
               setSelectedPinId(pin.id)
             }}
-            onPointerMove={(e) => {
+            onPointerMove={measuring ? undefined : (e) => {
               e.stopPropagation()
               document.body.style.cursor = 'pointer'
               if (onHoverPointer) {
@@ -858,7 +911,7 @@ function LandmarkPins({ onHoverPointer }) {
                 })
               }
             }}
-            onPointerOut={() => {
+            onPointerOut={measuring ? undefined : () => {
               document.body.style.cursor = 'default'
               if (onHoverPointer) onHoverPointer(null, 0, 0, null)
             }}
@@ -881,7 +934,7 @@ function LandmarkPins({ onHoverPointer }) {
   )
 }
 
-export default function SkeletonModel({ modelMode = 'ct', onHoverPointer, onBoneSelect }) {
+export default function SkeletonModel({ modelMode = 'ct', onHoverPointer, onBoneSelect, onOpenContextMenu }) {
   return (
     <group>
       <GLBSkeleton
@@ -889,6 +942,7 @@ export default function SkeletonModel({ modelMode = 'ct', onHoverPointer, onBone
         modelMode={modelMode}
         onHoverPointer={onHoverPointer}
         onBoneSelect={onBoneSelect}
+        onOpenContextMenu={onOpenContextMenu}
       />
       <SelectionIndicators modelMode={modelMode} />
       <LandmarkPins onHoverPointer={onHoverPointer} />

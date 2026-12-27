@@ -1842,3 +1842,293 @@ body {
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
+
+/* ========== 3D 测量工具 HUD ========== */
+.measure-hud {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  z-index: 14;
+  min-width: 248px;
+  max-width: min(320px, calc(100% - 28px));
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(20, 20, 37, 0.92);
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(10px);
+  color: var(--text-primary);
+  font-size: 12px;
+}
+
+[data-theme="light"] .measure-hud {
+  background: rgba(255, 255, 255, 0.95);
+}
+
+.measure-hud-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.measure-hud-step {
+  font-size: 11px;
+  padding: 1px 6px;
+  border-radius: 10px;
+  background: rgba(56, 189, 248, 0.16);
+  color: #38bdf8;
+  font-variant-numeric: tabular-nums;
+}
+
+.measure-hud-btn {
+  border: 1px solid var(--border);
+  background: var(--surface-hover);
+  color: var(--text-secondary);
+  border-radius: 5px;
+  padding: 2px 7px;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.measure-hud-btn:hover {
+  border-color: var(--accent);
+  color: var(--text-primary);
+}
+
+.measure-hud-result {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.measure-hud-value {
+  font-size: 18px;
+  font-weight: 700;
+  color: #38bdf8;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-theme="light"] .measure-hud-value {
+  color: #0284c7;
+}
+
+.measure-hud-value small {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.measure-hud-note,
+.measure-hud-hint {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+.measure-hud-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.measure-point-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border-radius: 10px;
+  font-size: 11px;
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.measure-point-tag i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+/* ========== 3D 右键上下文菜单 ========== */
+.ctx-menu {
+  position: absolute;
+  z-index: 30;
+  min-width: 172px;
+  padding: 6px;
+  border-radius: 10px;
+  background: rgba(20, 20, 37, 0.96);
+  border: 1px solid var(--border-hover);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(12px);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+[data-theme="light"] .ctx-menu {
+  background: rgba(255, 255, 255, 0.97);
+}
+
+.ctx-menu-title {
+  padding: 4px 8px 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent);
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 2px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ctx-menu button {
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  font-size: 12px;
+  text-align: left;
+  padding: 6px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.ctx-menu button:hover {
+  background: var(--surface-hover);
+  color: var(--accent);
+}
+
+.ctx-menu-sep {
+  height: 1px;
+  background: var(--border);
+  margin: 3px 4px;
+}
+
+/* ========== 个人学习笔记 ========== */
+.info-note-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.info-note-head h4 {
+  margin-bottom: 0;
+}
+
+.info-note-clear {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.info-note-clear:hover {
+  color: #ef5350;
+}
+
+.info-note-input {
+  width: 100%;
+  resize: vertical;
+  min-height: 68px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-hover);
+  color: var(--text-primary);
+  font-size: 12px;
+  line-height: 1.5;
+  font-family: inherit;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.info-note-input:focus {
+  border-color: var(--accent);
+}
+
+.info-note-foot {
+  text-align: right;
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-top: 3px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sidebar-notes-tools {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+  margin-right: 6px;
+}
+
+.notes-mini-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--surface-hover);
+  color: var(--text-secondary);
+  font-size: 11px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.notes-mini-btn:hover {
+  border-color: var(--accent);
+  color: var(--text-primary);
+}
+
+.sidebar-note-status {
+  padding: 3px 14px 5px;
+  font-size: 11px;
+  color: var(--accent);
+}
+
+.bone-note-dot {
+  font-size: 10px;
+  opacity: 0.85;
+}
+
+/* ========== 课堂演示模式 ========== */
+.app.is-presenting .app-header,
+.app.is-presenting .sidebar,
+.app.is-presenting .info-panel,
+.app.is-presenting .quiz-panel {
+  display: none;
+}
+
+.present-hud {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(20, 20, 37, 0.88);
+  border: 1px solid var(--border-hover);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(10px);
+  font-size: 12px;
+  color: var(--text-primary);
+}
+
+[data-theme="light"] .present-hud {
+  background: rgba(255, 255, 255, 0.92);
+}
+
+.srs-grade-row {
+  margin-top: 8px;
+}
+
+.quiz-result .quiz-next {
+  margin-bottom: 10px;
+}

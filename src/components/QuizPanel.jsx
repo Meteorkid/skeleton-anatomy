@@ -211,14 +211,6 @@ function QuizBody({
               {isZh ? '正确答案：' : 'Answer: '}<strong>{isZh ? answerBone.nameZh : answerBone.nameEn}</strong> ({isZh ? answerBone.nameEn : answerBone.nameZh})
             </p>
           )}
-          <div className="quiz-answer-detail">
-            <span className="info-category-badge">{isZh ? category?.name : category?.nameEn}</span>
-            {answerMeta?.latinName && (
-              <div className="quiz-answer-latin">{answerMeta.latinName}</div>
-            )}
-            <p>{isZh ? (answerMeta?.clinicalNote || answerBone.descriptionZh) : answerBone.descriptionEn}</p>
-          </div>
-
           <div className="srs-grade-row" role="group" aria-label={isZh ? '调整复习间隔' : 'Schedule next review'}>
             {SRS_GRADES.map((g) => (
               <button
@@ -238,6 +230,14 @@ function QuizBody({
           <button type="button" className="quiz-next" onClick={nextQuizBone}>
             {isZh ? '下一题 →' : 'Next →'}
           </button>
+
+          <div className="quiz-answer-detail">
+            <span className="info-category-badge">{isZh ? category?.name : category?.nameEn}</span>
+            {answerMeta?.latinName && (
+              <div className="quiz-answer-latin">{answerMeta.latinName}</div>
+            )}
+            <p>{isZh ? (answerMeta?.clinicalNote || answerBone.descriptionZh) : answerBone.descriptionEn}</p>
+          </div>
         </div>
       )}
     </>

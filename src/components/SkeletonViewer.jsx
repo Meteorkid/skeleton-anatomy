@@ -1,4 +1,4 @@
-import { Suspense, useRef, useCallback, useEffect } from 'react'
+import { Suspense, useRef, useCallback, useEffect, useState } from 'react'
 import { Canvas, useThree } from '@react-three/fiber'
 import { OrbitControls, ContactShadows, useGLTF, useProgress } from '@react-three/drei'
 import * as THREE from 'three'
@@ -6,12 +6,29 @@ import SkeletonModel from './SkeletonModel'
 import MultiSystemModel from './MultiSystemModel'
 import CameraController from './CameraController'
 import ViewportToolbar from './ViewportToolbar'
+import ContextMenu from './ContextMenu'
+import { MeasureHud, MeasureOverlay } from './MeasureOverlay'
 import useStore from '../store/useStore'
 import { getBoneById } from '../data/boneData'
 import { getBoneMeta } from '../data/boneAnatomyMeta'
 import { OSTEOLOGY_PINS } from '../data/osteologyPins'
 import { DEFAULT_CAMERA } from '../utils/meshBoneMap'
 import { decodeViewState } from '../utils/viewStateUrl'
+
+function usePrefersReducedMotion() {
+  const [reduced, setReduced] = useState(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return false
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  })
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const onChange = (e) => setReduced(e.matches)
+    mq.addEventListener?.('change', onChange)
+    return () => mq.removeEventListener?.('change', onChange)
+  }, [])
+  return reduced
+}
 
 // 仅预加载默认 CT 模型（3.25 MiB），其余三套模型按需懒加载
 useGLTF.preload('/models/ct_derived_human_skeleton.glb', false, true)
@@ -129,6 +146,11 @@ export default function SkeletonViewer({
   const quizModeType = useStore((s) => s.quizModeType)
   const quizResult = useStore((s) => s.quizResult)
   const inventoryMode = useStore((s) => s.inventoryMode)
+  const presentMode = useStore((s) => s.presentMode)
+  const presentAutoRotate = useStore((s) => s.presentAutoRotate)
+  const openContextMenu = useStore((s) => s.openContextMenu)
+  const closeContextMenu = useStore((s) => s.closeContextMenu)
+  const reducedMotion = usePrefersReducedMotion()
   const controlsRef = useRef()
   const wrapperRef = useRef()
   const tooltipRef = useRef()
@@ -191,8 +213,19 @@ export default function SkeletonViewer({
     el.children[2].textContent = latinName
   }, [])
 
+  const handleOpenContextMenu = useCallback((payload, clientX, clientY) => {
+    const wrap = wrapperRef.current
+    if (!wrap) return
+    const rect = wrap.getBoundingClientRect()
+    const x = Math.min(rect.width - 190, Math.max(8, clientX - rect.left))
+    const y = Math.min(rect.height - 340, Math.max(8, clientY - rect.top))
+    openContextMenu({ ...payload, x, y })
+  }, [openContextMenu])
+
   const handlePointerMissed = useCallback(() => {
+    closeContextMenu()
     const state = useStore.getState()
+    if (state.measureMode !== 'off') return
     if (state.quizMode && !state.quizResult) return
     if (isMultiSystem) {
       selectMultiPart(null)
@@ -201,7 +234,7 @@ export default function SkeletonViewer({
       selectExtra(null)
     }
     if (onBoneSelect) onBoneSelect(null)
-  }, [isMultiSystem, selectBone, selectExtra, selectMultiPart, onBoneSelect])
+  }, [isMultiSystem, selectBone, selectExtra, selectMultiPart, onBoneSelect, closeContextMenu])
 
   return (
     <div ref={wrapperRef} className={`canvas-wrapper ${className}`.trim()}>
@@ -241,14 +274,17 @@ export default function SkeletonViewer({
               key={modelMode}
               sex={modelMode}
               onHoverPointer={handleHoverPointer}
+              onOpenContextMenu={handleOpenContextMenu}
             />
           ) : (
             <SkeletonModel
               modelMode={modelMode}
               onHoverPointer={handleHoverPointer}
               onBoneSelect={onBoneSelect}
+              onOpenContextMenu={handleOpenContextMenu}
             />
           )}
+          <MeasureOverlay />
           <CameraController controlsRef={controlsRef} />
           <SceneBridge controlsRef={controlsRef} poseGetterRef={poseGetterRef} />
           {!inventoryMode && (
@@ -268,6 +304,8 @@ export default function SkeletonViewer({
           enablePan
           enableZoom
           enableRotate
+          autoRotate={presentMode && presentAutoRotate && !reducedMotion}
+          autoRotateSpeed={1.2}
           minDistance={1.0}
           maxDistance={28}
           target={DEFAULT_CAMERA.target}
@@ -300,8 +338,10 @@ export default function SkeletonViewer({
 
       <LoadingOverlay locale={locale} />
       <PinDetailBanner locale={locale} />
+      <MeasureHud locale={locale} />
+      <ContextMenu locale={locale} />
 
-      {showToolbar && <ViewportToolbar locale={locale} poseGetterRef={poseGetterRef} />}
+      {showToolbar && !presentMode && <ViewportToolbar locale={locale} poseGetterRef={poseGetterRef} />}
     </div>
   )
 }

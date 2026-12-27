@@ -152,6 +152,8 @@ function SkeletonSidebar({ locale = 'zh' }) {
   const selectedBone = useStore((s) => s.selectedBone)
   const hiddenCategories = useStore((s) => s.hiddenCategories)
   const hiddenBoneIds = useStore((s) => s.hiddenBoneIds)
+  const boneNotes = useStore((s) => s.boneNotes)
+  const importBoneNotes = useStore((s) => s.importBoneNotes)
   const showCartilage = useStore((s) => s.showCartilage)
   const sidebarViewMode = useStore((s) => s.sidebarViewMode)
   const setSearch = useStore((s) => s.setSearch)
@@ -164,7 +166,40 @@ function SkeletonSidebar({ locale = 'zh' }) {
   const sidebarOpen = useStore((s) => s.sidebarOpen)
   const closePanels = useStore((s) => s.closePanels)
   const itemRefs = useRef(new Map())
+  const noteFileRef = useRef(null)
   const [collapsedGroups, setCollapsedGroups] = useState({})
+  const [noteStatus, setNoteStatus] = useState('')
+  const noteCount = Object.keys(boneNotes).length
+
+  const handleExportNotes = () => {
+    const blob = new Blob([JSON.stringify(boneNotes, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'skeleton-anatomy-notes.json'
+    a.click()
+    URL.revokeObjectURL(url)
+    setNoteStatus(isZh ? `已导出 ${noteCount} 条` : `Exported ${noteCount}`)
+    setTimeout(() => setNoteStatus(''), 2000)
+  }
+
+  const handleImportNotes = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    try {
+      const parsed = JSON.parse(await file.text())
+      const imported = importBoneNotes(parsed, 'merge')
+      setNoteStatus(
+        imported > 0
+          ? (isZh ? `已导入 ${imported} 条` : `Imported ${imported}`)
+          : (isZh ? '无有效笔记' : 'No valid notes')
+      )
+    } catch {
+      setNoteStatus(isZh ? 'JSON 解析失败' : 'Invalid JSON')
+    }
+    setTimeout(() => setNoteStatus(''), 2200)
+  }
 
   const filteredBones = useMemo(() => {
     const list = getBonesByCategory(activeCategory)
@@ -211,7 +246,10 @@ function SkeletonSidebar({ locale = 'zh' }) {
         onClick={() => { selectBone(bone.id); closePanels() }}
       >
         <div className="bone-list-row">
-          <span className="bone-list-name-zh">{isZh ? bone.nameZh : bone.nameEn}</span>
+          <span className="bone-list-name-zh">
+            {isZh ? bone.nameZh : bone.nameEn}
+            {boneNotes[bone.id] && <span className="bone-note-dot" title={isZh ? '已保存学习笔记' : 'Has study note'} aria-hidden="true"> 📝</span>}
+          </span>
           {isEstimated && (
             <span className="bone-estimated-dot" title={isZh ? '当前模型无独立网格（估算定位）' : 'Estimated position in current model'} />
           )}
@@ -313,6 +351,35 @@ function SkeletonSidebar({ locale = 'zh' }) {
 
       <div className="bone-list-toolbar">
         <span className="bone-list-count">{isZh ? `${filteredBones.length} 块骨骼` : `${filteredBones.length} BONES`}</span>
+        <div className="sidebar-notes-tools">
+          <input
+            ref={noteFileRef}
+            type="file"
+            accept="application/json,.json"
+            hidden
+            onChange={handleImportNotes}
+          />
+          {noteCount > 0 && (
+            <button
+              type="button"
+              className="notes-mini-btn"
+              onClick={handleExportNotes}
+              title={isZh ? `导出全部 ${noteCount} 条个人笔记 (JSON)` : `Export ${noteCount} notes (JSON)`}
+              aria-label={isZh ? '导出笔记' : 'Export notes'}
+            >
+              ↑
+            </button>
+          )}
+          <button
+            type="button"
+            className="notes-mini-btn"
+            onClick={() => noteFileRef.current?.click()}
+            title={isZh ? '导入个人笔记 JSON（合并到现有笔记）' : 'Import study notes JSON (merge)'}
+            aria-label={isZh ? '导入笔记' : 'Import notes'}
+          >
+            ↓
+          </button>
+        </div>
         <div className="sidebar-view-toggle">
           <button
             type="button"
@@ -330,6 +397,7 @@ function SkeletonSidebar({ locale = 'zh' }) {
           </button>
         </div>
       </div>
+      {noteStatus && <div className="sidebar-note-status" role="status">{noteStatus}</div>}
 
       <div className="sidebar-bone-list">
         {sidebarViewMode === 'flat' ? (
@@ -358,7 +426,7 @@ function SkeletonSidebar({ locale = 'zh' }) {
                         className="tree-subgroup-header"
                         onClick={() => toggleGroup(sgKey)}
                       >
-                        <span>{sgCollapsed ? '▸' : '▾'} {sg.name}</span>
+                        <span>{sgCollapsed ? '▸' : '▾'} {isZh ? sg.name : sg.nameEn}</span>
                         <span className="tree-count">{sg.bones.length}</span>
                       </button>
                       {!sgCollapsed && (

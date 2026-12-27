@@ -27,6 +27,7 @@ import { computeInventoryGrid } from '../src/utils/inventoryLayout.js'
 import useStore, { buildQuizOptions, buildQuizRound, getQuizPool } from '../src/store/useStore.js'
 import { buildShareUrl, decodeViewState, encodeViewState } from '../src/utils/viewStateUrl.js'
 import { getCategoryMastery, getDueBoneIds, gradeSrsCard, migrateWrongListToSrs } from '../src/utils/srsEngine.js'
+import { computeAngleDeg, computeDistanceCm, SCENE_UNITS_TO_CM, validateBoneNotesPayload } from '../src/utils/geometryMeasure.js'
 import { OSTEOLOGY_PINS, getPinsForBone } from '../src/data/osteologyPins.js'
 import { getNeurovascularLink } from '../src/data/neurovascularLinks.js'
 import {
@@ -291,4 +292,74 @@ test('useStore 支持逐层隐藏与撤销/重做栈', () => {
   assert.ok(useStore.getState().hiddenBoneIds.includes('rib_l1'))
   useStore.getState().unhideAll()
   assert.equal(useStore.getState().hiddenBoneIds.length, 0)
+})
+
+test('空间测距/测角几何计算与个人笔记校验准确', () => {
+  const dist = computeDistanceCm([0, 0, 0], [1, 0, 0])
+  assert.ok(Math.abs(dist - SCENE_UNITS_TO_CM) < 1e-6)
+  assert.equal(computeDistanceCm([0, 0], [1, 0, 0]), null)
+
+  const rightAngle = computeAngleDeg([1, 0, 0], [0, 0, 0], [0, 1, 0])
+  assert.ok(Math.abs(rightAngle - 90) < 1e-6)
+  const straightAngle = computeAngleDeg([-1, 0, 0], [0, 0, 0], [1, 0, 0])
+  assert.ok(Math.abs(straightAngle - 180) < 1e-6)
+  assert.equal(computeAngleDeg([0, 0, 0], [0, 0, 0], [1, 0, 0]), null)
+
+  const validSet = new Set(bones.map((b) => b.id))
+  const sanitized = validateBoneNotesPayload({
+    femur_l: '  股骨颈骨折好发区  ',
+    invalid_bone: 'should drop',
+    'bad-key!': 'drop',
+    tibia_r: '   ',
+    humerus_l: 123,
+  }, validSet)
+  assert.deepEqual(sanitized, { femur_l: '股骨颈骨折好发区' })
+})
+
+test('useStore 支持测量模式循环、演示模式、右键菜单与个人笔记导入', () => {
+  const st = useStore.getState()
+  st.setMeasureMode('distance')
+  assert.equal(useStore.getState().measureMode, 'distance')
+  st.addMeasurePoint({ p: [0, 0, 0], label: 'A' })
+  st.addMeasurePoint({ p: [1, 0, 0], label: 'B' })
+  assert.equal(useStore.getState().measurePoints.length, 2)
+  // 第 3 次点击自动重置为新一轮第 1 点
+  st.addMeasurePoint({ p: [2, 0, 0], label: 'C' })
+  assert.equal(useStore.getState().measurePoints.length, 1)
+
+  st.setMeasureMode('angle')
+  st.addMeasurePoint({ p: [1, 0, 0], label: 'A' })
+  st.addMeasurePoint({ p: [0, 0, 0], label: 'B' })
+  st.addMeasurePoint({ p: [0, 1, 0], label: 'C' })
+  assert.equal(useStore.getState().measurePoints.length, 3)
+
+  // 开启测验会自动退出测量模式
+  st.startQuiz('femur_l')
+  assert.equal(useStore.getState().measureMode, 'off')
+  assert.equal(useStore.getState().measurePoints.length, 0)
+  st.stopQuiz()
+
+  // 演示模式与右键菜单
+  st.togglePresentMode()
+  assert.equal(useStore.getState().presentMode, true)
+  st.setPresentAutoRotate(false)
+  assert.equal(useStore.getState().presentAutoRotate, false)
+  st.togglePresentMode()
+  assert.equal(useStore.getState().presentMode, false)
+
+  st.openContextMenu({ kind: 'bone', id: 'femur_l', x: 10, y: 20 })
+  assert.equal(useStore.getState().contextMenu?.id, 'femur_l')
+  st.closeContextMenu()
+  assert.equal(useStore.getState().contextMenu, null)
+
+  // 个人学习笔记增删与导入
+  st.setBoneNote('femur_l', '重点：股骨头血供')
+  assert.equal(useStore.getState().boneNotes.femur_l, '重点：股骨头血供')
+  const count = st.importBoneNotes({ humerus_l: '外科颈腋神经', fake: 'skip' }, 'merge')
+  assert.equal(count, 1)
+  assert.equal(useStore.getState().boneNotes.femur_l, '重点：股骨头血供')
+  assert.equal(useStore.getState().boneNotes.humerus_l, '外科颈腋神经')
+  st.setBoneNote('femur_l', '')
+  st.setBoneNote('humerus_l', '')
+  assert.equal(Object.keys(useStore.getState().boneNotes).length, 0)
 })

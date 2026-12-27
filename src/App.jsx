@@ -31,6 +31,12 @@ export default function App({ license, locale = 'zh' }) {
   const selectBone = useStore((s) => s.selectBone)
   const undoViewAction = useStore((s) => s.undoViewAction)
   const redoViewAction = useStore((s) => s.redoViewAction)
+  const presentMode = useStore((s) => s.presentMode)
+  const presentAutoRotate = useStore((s) => s.presentAutoRotate)
+  const togglePresentMode = useStore((s) => s.togglePresentMode)
+  const setPresentAutoRotate = useStore((s) => s.setPresentAutoRotate)
+  const setMeasureMode = useStore((s) => s.setMeasureMode)
+  const closeContextMenu = useStore((s) => s.closeContextMenu)
 
   const isMultiSystem = modelMode === 'male' || modelMode === 'female'
 
@@ -44,19 +50,30 @@ export default function App({ license, locale = 'zh' }) {
         else undoViewAction()
         return
       }
-      if (e.key === 'r' || e.key === 'R') {
+      if (e.key === 'p' || e.key === 'P') {
+        togglePresentMode()
+      } else if (e.key === 'r' || e.key === 'R') {
         resetView()
       } else if (e.key === 'Escape') {
-        closePanels()
-        selectBone(null)
+        const st = useStore.getState()
+        if (st.contextMenu) {
+          closeContextMenu()
+        } else if (st.measureMode !== 'off') {
+          setMeasureMode('off')
+        } else if (st.presentMode) {
+          togglePresentMode()
+        } else {
+          closePanels()
+          selectBone(null)
+        }
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [resetView, closePanels, selectBone, undoViewAction, redoViewAction])
+  }, [resetView, closePanels, selectBone, undoViewAction, redoViewAction, togglePresentMode, setMeasureMode, closeContextMenu])
 
   return (
-    <div className="app">
+    <div className={`app ${presentMode ? 'is-presenting' : ''}`}>
       <header className="app-header">
         <button
           type="button"
@@ -132,6 +149,25 @@ export default function App({ license, locale = 'zh' }) {
         className={`mobile-overlay ${(sidebarOpen || infoPanelOpen) ? 'visible' : ''}`}
         onClick={closePanels}
       />
+      {presentMode && (
+        <div className="present-hud" role="toolbar" aria-label={isZh ? '演示模式控制' : 'Presentation controls'}>
+          <span>{isZh ? '课堂演示模式' : 'Presentation'}</span>
+          <button
+            type="button"
+            className="toolbar-btn toolbar-btn-compact"
+            onClick={() => setPresentAutoRotate(!presentAutoRotate)}
+          >
+            {presentAutoRotate ? (isZh ? '⏸ 暂停' : '⏸ Pause') : (isZh ? '▶ 旋转' : '▶ Rotate')}
+          </button>
+          <button
+            type="button"
+            className="toolbar-btn active"
+            onClick={togglePresentMode}
+          >
+            {isZh ? '退出演示 (Esc)' : 'Exit (Esc)'}
+          </button>
+        </div>
+      )}
     </div>
   )
 }

@@ -153,7 +153,7 @@ function applyMultiMaterials(records, state) {
   }
 }
 
-export default function MultiSystemModel({ sex = 'male', onHoverPointer }) {
+export default function MultiSystemModel({ sex = 'male', onHoverPointer, onOpenContextMenu }) {
   const path = sex === 'female' ? '/models/anatomy-female.glb' : '/models/anatomy-male.glb'
   const { scene } = useGLTF(path, false, true)
   const systemStates = useStore((s) => s.systemStates)
@@ -162,6 +162,8 @@ export default function MultiSystemModel({ sex = 'male', onHoverPointer }) {
   const setMultiParts = useStore((s) => s.setMultiParts)
   const clipPlane = useStore((s) => s.clipPlane)
   const hiddenMultiKeys = useStore((s) => s.hiddenMultiKeys)
+  const addMeasurePoint = useStore((s) => s.addMeasurePoint)
+  const closeContextMenu = useStore((s) => s.closeContextMenu)
 
   const recordsRef = useRef([])
   const hoveredKeyRef = useRef(null)
@@ -203,9 +205,35 @@ export default function MultiSystemModel({ sex = 'male', onHoverPointer }) {
       const info = e.object.userData?.__multiInfo
       if (!info) return
       e.stopPropagation()
+      closeContextMenu()
+      if (useStore.getState().measureMode !== 'off') {
+        addMeasurePoint({ p: [e.point.x, e.point.y, e.point.z], label: info.nameZh })
+        return
+      }
       selectMultiPart(info)
     },
-    [selectMultiPart]
+    [selectMultiPart, addMeasurePoint, closeContextMenu]
+  )
+
+  const handleContextMenu = useCallback(
+    (e) => {
+      if (!e.object?.visible) return
+      const info = e.object.userData?.__multiInfo
+      if (!info || !onOpenContextMenu) return
+      e.nativeEvent?.preventDefault?.()
+      e.stopPropagation()
+      onOpenContextMenu(
+        {
+          kind: 'multi',
+          id: info.key,
+          labelZh: info.nameZh,
+          labelEn: info.nameEn,
+        },
+        e.clientX,
+        e.clientY
+      )
+    },
+    [onOpenContextMenu]
   )
 
   const handlePointerMove = useCallback(
@@ -254,6 +282,7 @@ export default function MultiSystemModel({ sex = 'male', onHoverPointer }) {
       ref={groupRef}
       object={cloned}
       onClick={handleClick}
+      onContextMenu={handleContextMenu}
       onPointerMove={handlePointerMove}
       onPointerOut={handlePointerOut}
     />

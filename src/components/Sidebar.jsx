@@ -3,6 +3,7 @@ import useStore from '../store/useStore'
 import { bones, boneCategories, getBonesByCategory } from '../data/boneData'
 import { buildAnatomyTree, matchesBoneQuery, getBoneMeta } from '../data/boneAnatomyMeta'
 import { ANATOMY_SYSTEMS, SYSTEM_PRESETS } from '../data/multiSystemCatalog'
+import { matchesClinicalMultiQuery } from '../data/clinicalAtlasData'
 import { BP3D_CARTILAGE_COUNT } from '../data/bp3dManifest'
 import { EAR_OSSICLE_IDS, ESTIMATED_BONE_IDS } from '../utils/meshBoneMap'
 
@@ -33,7 +34,8 @@ function MultiSystemSidebar({ locale = 'zh' }) {
         p.nameZh.toLowerCase().includes(q) ||
         p.nameEn.toLowerCase().includes(q) ||
         p.key.toLowerCase().includes(q) ||
-        p.systemName.toLowerCase().includes(q)
+        p.systemName.toLowerCase().includes(q) ||
+        matchesClinicalMultiQuery(p.key, q)
       )
     })
   }, [multiParts, searchQuery])

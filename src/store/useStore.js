@@ -11,7 +11,7 @@ import { getDueBoneIds, gradeSrsCard, migrateWrongListToSrs, validateStudyProgre
 import { SYSTEM_PRESETS } from '../data/multiSystemCatalog.js'
 import { validateBoneNotesPayload } from '../utils/geometryMeasure.js'
 import { OSTEOLOGY_PINS } from '../data/osteologyPins.js'
-import { buildStarterTourViews, validateBookmarksPayload } from '../utils/viewStateUrl.js'
+import { buildStarterTourViews, buildTourTrackViews, validateBookmarksPayload } from '../utils/viewStateUrl.js'
 
 const VALID_BONE_ID_SET = new Set(bones.map((b) => b.id))
 
@@ -610,6 +610,11 @@ const useStore = create((set, get) => ({
   },
   loadStarterTour: (isZh = true) => set(() => {
     const next = buildStarterTourViews(isZh)
+    writeStorage('savedViews', JSON.stringify(next))
+    return { savedViews: next }
+  }),
+  loadTourTrack: (trackId = 'overview', isZh = true) => set(() => {
+    const next = buildTourTrackViews(trackId, isZh)
     writeStorage('savedViews', JSON.stringify(next))
     return { savedViews: next }
   }),

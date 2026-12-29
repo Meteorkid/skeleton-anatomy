@@ -2,6 +2,7 @@
 // 说明：不伪造未经核验的外部本体数字编号（如 FMA ID），全部术语与连接关系基于标准解剖学教科书。
 
 import { bones } from './boneData.js'
+import { matchesClinicalBoneQuery } from './clinicalAtlasData.js'
 
 // 3 级解剖层级定义（分类 -> 子分组）
 export const ANATOMY_SUBGROUPS = [
@@ -206,6 +207,8 @@ const CLINICAL_AND_LANDMARKS = {
     landmarksEn: ['Parietal eminence', 'Sagittal suture', 'Coronal suture', 'Lambdoid suture'],
     clinicalNote: '两顶骨间借矢状缝连接，内面有脑膜中动脉沟。',
     clinicalNoteEn: 'The paired parietal bones meet at the sagittal suture; the internal surface carries grooves for the middle meningeal artery.',
+    clinicalQuestion: '左右成对构成颅盖顶壁，内面刻有脑膜中动脉沟且在中线汇成矢状缝的是？',
+    clinicalQuestionEn: 'Which paired bone forms the superior-lateral cranial vault, bears internal grooves for the middle meningeal artery, and unites at the sagittal suture?',
   },
   temporal_l: {
     landmarks: ['外耳门', '乳突', '茎突', '颧弓', '岩部'],
@@ -286,6 +289,86 @@ const CLINICAL_AND_LANDMARKS = {
     clinicalNoteEn: 'Its prominent non-bifid spinous process is readily palpable at the base of the neck and serves as a key vertebral counting landmark.',
     clinicalQuestion: '棘突最长且在低头时颈根部最易摸到、常作椎骨计数标志的颈椎是？',
     clinicalQuestionEn: 'Which cervical vertebra has the longest, most easily palpable spinous process during neck flexion and is used to count vertebral levels?',
+  },
+  c6: {
+    landmarks: ['前结节（颈动脉结节 / Chassaignac 结节）'],
+    landmarksEn: ['Anterior tubercle (carotid / Chassaignac tubercle)'],
+    clinicalNote: '颈动脉结节可压迫颈总动脉临时止血，也是星状神经节阻滞的经典骨性定位标志。',
+    clinicalNoteEn: 'The carotid (Chassaignac) tubercle allows compression of the common carotid artery and serves as the landmark for stellate ganglion block.',
+    clinicalQuestion: '其横突前结节又称颈动脉结节（Chassaignac 结节），常作星状神经节阻滞定位标志的颈椎是？',
+    clinicalQuestionEn: 'Which cervical vertebra bears the carotid (Chassaignac) tubercle used for stellate ganglion block localization?',
+  },
+  t4: {
+    landmarks: ['平对胸骨角（Louis 角）', '气管分叉水平'],
+    landmarksEn: ['Level of sternal angle (of Louis)', 'Tracheal bifurcation'],
+    clinicalNote: 'T4–T5 平面是上/下纵隔分界线，主动脉弓起止、气管分叉及奇静脉弓汇入均在此水平。',
+    clinicalNoteEn: 'The T4–T5 plane divides superior and inferior mediastina and marks the aortic arch, carina, and azygos arch.',
+    clinicalQuestion: '与前方胸骨角构成纵隔上/下分界平面，平对气管隆嵴与主动脉弓的胸椎是？',
+    clinicalQuestionEn: 'Which thoracic vertebra aligns with the sternal angle to mark the mediastinal division, tracheal carina, and aortic arch?',
+  },
+  t12: {
+    landmarks: ['胸腰交界移行椎', '膈肌主动脉裂孔'],
+    landmarksEn: ['Thoracolumbar junction', 'Aortic hiatus of diaphragm'],
+    clinicalNote: '胸腰交界处（T12–L1）由较刚性胸椎过渡为活动腰椎，高处坠落爆裂骨折好发；主动脉裂孔平对 T12。',
+    clinicalNoteEn: 'The rigid-to-mobile T12–L1 transition is a frequent site of burst fractures; the aorta passes through the diaphragm at T12.',
+    clinicalQuestion: '降主动脉穿膈进入腹腔（主动脉裂孔）所平对的胸腰移行节段胸椎是？',
+    clinicalQuestionEn: 'At which transitional thoracic vertebral level does the descending aorta traverse the diaphragmatic aortic hiatus?',
+  },
+  l1: {
+    landmarks: ['成人脊髓圆锥下界'],
+    landmarksEn: ['Termination of adult conus medullaris'],
+    clinicalNote: '成人脊髓圆锥止于 L1–L2，经幽门平面（平第 9 肋软骨、胆囊底、肾门与胰头）。',
+    clinicalNoteEn: 'The adult conus medullaris ends at L1–L2; the transpyloric plane passes through L1 (gallbladder fundus, renal hila, pancreas).',
+    clinicalQuestion: '成人脊髓圆锥大致终止、且与幽门平面（肾门/胰颈）平齐的首节腰椎是？',
+    clinicalQuestionEn: 'Which first lumbar vertebra aligns with the transpyloric plane and the approximate termination of the adult conus medullaris?',
+  },
+  coccyx: {
+    landmarks: ['尾骨尖', '肛提肌附着'],
+    landmarksEn: ['Apex of coccyx', 'Levator ani attachment'],
+    clinicalNote: '坐姿摔倒臀部着地易致尾骨痛或前脱位，直肠指诊可触诊其活动度与压痛。',
+    clinicalNoteEn: 'Falling onto the buttocks can cause coccydynia or anterior displacement, assessed by tenderness/mobility on DRE.',
+    clinicalQuestion: '位于脊柱最末端、跌倒坐地易引起顽固尾痛症且参与盆底肌附着的三角形退化骨是？',
+    clinicalQuestionEn: 'Which terminal spinal remnant attaches the pelvic floor muscles and is prone to coccydynia after a fall onto the buttocks?',
+  },
+  pisiform_l: {
+    landmarks: ['豌豆骨掌侧隆起', 'Guyon 管内侧壁'],
+    landmarksEn: ['Palmar prominence', 'Medial border of Guyon canal'],
+    clinicalNote: '包埋于尺侧腕屈肌腱内，与钩骨钩共同围成尺神经穿行的 Guyon 管（腕尺管）。',
+    clinicalNoteEn: 'Sesamoid within the FCU tendon forming the medial wall of Guyon canal (ulnar nerve & artery).',
+    clinicalQuestion: '位于尺侧腕屈肌腱内、参与围成尺神经穿行的 Guyon 管内侧壁的腕骨是？',
+    clinicalQuestionEn: 'Which sesamoid carpal bone sits within the FCU tendon and forms the medial wall of Guyon canal?',
+  },
+  hamate_l: {
+    landmarks: ['钩骨钩（Hook of hamate）'],
+    landmarksEn: ['Hook of hamate'],
+    clinicalNote: '挥棒/球拍撞击掌根易折断钩骨钩，损伤紧邻的尺神经深支致手内在肌无力。',
+    clinicalNoteEn: 'Golf/baseball bat impacts fracture the hook of hamate, risking deep ulnar nerve palsy (Guyon canal).',
+    clinicalQuestion: '球拍/球棒击掌根部易折断其掌侧钩状突起并压迫 Guyon 管内尺神经的腕骨是？',
+    clinicalQuestionEn: 'Fracture of which carpal bone’s palmar hook from bat/racquet impact threatens the deep ulnar nerve?',
+  },
+  mc5_l: {
+    landmarks: ['第 5 掌骨颈', '小指侧手缘'],
+    landmarksEn: ['5th metacarpal neck', 'Ulnar hand border'],
+    clinicalNote: '拳击击打硬物最常致第 5 掌骨颈掌侧成角骨折（“拳击手骨折” Boxer’s fracture）。',
+    clinicalNoteEn: 'Classic Boxer’s fracture involves volar angulation of the neck following a punch with a clenched fist.',
+    clinicalQuestion: '握拳猛击硬物最常导致颈部掌侧成角骨折（“拳击手骨折”）的掌骨是？',
+    clinicalQuestionEn: 'Which metacarpal neck sustains a classic "Boxer’s fracture" with volar angulation after striking a hard object?',
+  },
+  navicular_l: {
+    landmarks: ['舟骨粗隆', '内侧纵弓拱顶'],
+    landmarksEn: ['Navicular tuberosity', 'Keystone of medial arch'],
+    clinicalNote: '胫骨后肌主止点所在，应力性骨折血供欠佳（中 1/3 缺血区），常致内侧足背痛。',
+    clinicalNoteEn: 'Main insertion of tibialis posterior; central third watershed predisposes athletes to stress fractures.',
+    clinicalQuestion: '作为足内侧纵弓拱顶、胫骨后肌主止点附着且跑步者易发生应力骨折的跗骨是？',
+    clinicalQuestionEn: 'Which tarsal bone serves as the tibialis posterior insertion and is prone to watershed stress fractures in runners?',
+  },
+  cuboid_l: {
+    landmarks: ['腓骨长肌沟', '外侧纵弓支柱'],
+    landmarksEn: ['Groove for fibularis longus', 'Lateral column pillar'],
+    clinicalNote: '外侧足弓核心骨块，下面斜行腓骨长肌腱沟；挤压性“胡桃夹”骨折常伴 Lisfranc 损伤。',
+    clinicalNoteEn: 'Lateral column keystone grooved plantarly by fibularis longus; "nutcracker" fractures signal Lisfranc injury.',
+    clinicalQuestion: '位于足外侧纵弓、足底有斜沟供腓骨长肌腱穿行且挤压伤称“胡桃夹骨折”的跗骨是？',
+    clinicalQuestionEn: 'Which lateral tarsal bone houses a plantar groove for fibularis longus and suffers "nutcracker" compression fractures?',
   },
   l4: {
     landmarks: ['粗厚椎体', '宽短棘突', '横突'],
@@ -616,7 +699,8 @@ export function matchesBoneQuery(bone, rawQuery) {
   }
   if (!meta) return false
   if (meta.latinName.toLowerCase().includes(q)) return true
-  return meta.aliases.some((alias) => alias.toLowerCase().includes(q))
+  if (meta.aliases.some((alias) => alias.toLowerCase().includes(q))) return true
+  return matchesClinicalBoneQuery(bone.id, q)
 }
 
 // 构建 3 级解剖层级树（分类 -> 子分组 -> 骨骼数组）

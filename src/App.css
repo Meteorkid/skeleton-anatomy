@@ -2282,25 +2282,27 @@ body {
 }
 
 .system-presets-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 4px;
   margin: 0 0 8px;
 }
 
 .system-preset-chip {
-  flex: 1 1 auto;
   min-width: 0;
-  padding: 4px 7px;
+  padding: 4px 2px;
   border-radius: 6px;
   border: 1px solid var(--border);
   background: var(--surface-hover);
   color: var(--text-secondary);
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 500;
+  text-align: center;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: border-color 0.12s ease, color 0.12s ease, background-color 0.12s ease;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .system-preset-chip:hover {
@@ -2334,4 +2336,382 @@ body {
   font-size: 10px;
   color: var(--accent);
   margin-left: auto;
+}
+
+.info-clinician-card {
+  background: rgba(56, 189, 248, 0.06);
+  border: 1px solid rgba(56, 189, 248, 0.24);
+  border-radius: 8px;
+  padding: 10px 11px;
+}
+
+.info-clinician-card h4 {
+  color: #38bdf8;
+  margin-bottom: 8px;
+}
+
+[data-theme="light"] .info-clinician-card {
+  background: rgba(2, 132, 199, 0.06);
+  border-color: rgba(2, 132, 199, 0.28);
+}
+
+[data-theme="light"] .info-clinician-card h4 {
+  color: #0369a1;
+}
+
+.clinician-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 7px;
+}
+
+.clinician-row:last-child {
+  margin-bottom: 0;
+}
+
+.clinician-row p {
+  font-size: 12px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.clinician-tag {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+.clinician-tag.fx {
+  background: rgba(245, 158, 11, 0.16);
+  color: #fbbf24;
+}
+
+.clinician-tag.risk {
+  background: rgba(239, 68, 68, 0.16);
+  color: #f87171;
+}
+
+.clinician-tag.exam {
+  background: rgba(34, 197, 94, 0.16);
+  color: #4ade80;
+}
+
+[data-theme="light"] .clinician-tag.fx { color: #b45309; }
+[data-theme="light"] .clinician-tag.risk { color: #b91c1c; }
+[data-theme="light"] .clinician-tag.exam { color: #15803d; }
+
+.measure-hud-btn.active {
+  border-color: #38bdf8;
+  color: #38bdf8;
+}
+
+.measure-ref-list {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 210px;
+  overflow-y: auto;
+}
+
+.measure-ref-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 1px 8px;
+  font-size: 11px;
+  align-items: baseline;
+}
+
+.measure-ref-name {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.measure-ref-val {
+  color: #38bdf8;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+[data-theme="light"] .measure-ref-val {
+  color: #0369a1;
+}
+
+.measure-ref-note {
+  grid-column: 1 / -1;
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.toolbar-axial-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding-top: 6px;
+  margin-top: 4px;
+  border-top: 1px dashed var(--border);
+}
+
+.toolbar-axial-label {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-right: 2px;
+}
+
+.toolbar-axial-chip {
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--surface-hover);
+  color: var(--text-secondary);
+  font-size: 10.5px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.12s ease, color 0.12s ease, background-color 0.12s ease;
+}
+
+.toolbar-axial-chip:hover {
+  border-color: #38bdf8;
+  color: var(--text-primary);
+}
+
+.toolbar-axial-chip.active {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: #38bdf8;
+  color: #38bdf8;
+}
+
+[data-theme="light"] .toolbar-axial-chip.active {
+  color: #0369a1;
+}
+
+.clin-ref-btn {
+  padding: 6px 11px;
+  border-radius: 7px;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.1);
+  color: #38bdf8;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.clin-ref-btn:hover,
+.clin-ref-btn.active {
+  background: rgba(56, 189, 248, 0.22);
+  border-color: #38bdf8;
+}
+
+[data-theme="light"] .clin-ref-btn {
+  border-color: rgba(2, 132, 199, 0.42);
+  background: rgba(2, 132, 199, 0.08);
+  color: #0369a1;
+}
+
+.clinical-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(6, 9, 20, 0.62);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+
+.clinical-modal {
+  width: min(720px, 100%);
+  max-height: min(82vh, 720px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg-panel, #171a2d);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.48);
+  overflow: hidden;
+}
+
+[data-theme="light"] .clinical-modal {
+  background: #fffdfb;
+  box-shadow: 0 20px 52px rgba(42, 37, 32, 0.2);
+}
+
+.clinical-modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.clinical-modal-head h3 {
+  margin: 0;
+  font-size: 16px;
+  color: var(--text-primary);
+}
+
+.clinical-modal-sub {
+  margin: 3px 0 0;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.clinical-modal-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 10px 16px 6px;
+}
+
+.clinical-tab {
+  padding: 7px 6px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface-hover);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.clinical-tab.active {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.16);
+  color: #38bdf8;
+}
+
+[data-theme="light"] .clinical-tab.active {
+  border-color: #0284c7;
+  background: rgba(2, 132, 199, 0.1);
+  color: #0369a1;
+}
+
+.clinical-modal-search {
+  padding: 4px 16px 10px;
+}
+
+.clinical-modal-search input {
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: var(--surface-hover);
+  color: var(--text-primary);
+  font-size: 12.5px;
+}
+
+.clinical-modal-body {
+  padding: 4px 16px 14px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.clinical-guide-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-hover);
+}
+
+.clinical-guide-main {
+  min-width: 0;
+  flex: 1;
+}
+
+.clinical-guide-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+}
+
+.clinical-guide-title strong {
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.clinical-guide-site {
+  font-size: 11px;
+  color: #38bdf8;
+}
+
+[data-theme="light"] .clinical-guide-site {
+  color: #0369a1;
+}
+
+.clinical-guide-deficit {
+  margin: 4px 0 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.clinical-jump-btn {
+  flex-shrink: 0;
+  padding: 5px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 107, 53, 0.45);
+  background: rgba(255, 107, 53, 0.12);
+  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.clinical-jump-btn:hover {
+  background: rgba(255, 107, 53, 0.24);
+}
+
+.clinical-empty {
+  text-align: center;
+  padding: 24px 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.tour-tracks-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px 0 6px;
+  border-bottom: 1px dashed var(--border);
+  margin-bottom: 4px;
+}
+
+.tour-track-chip {
+  padding: 4px 2px;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--surface-hover);
+  color: var(--text-secondary);
+  font-size: 10.5px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tour-track-chip:hover {
+  border-color: var(--accent);
+  color: var(--text-primary);
 }

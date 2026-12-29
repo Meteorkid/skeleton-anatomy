@@ -1,8 +1,9 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import Canvas3D from './components/Canvas3D'
 import Sidebar from './components/Sidebar'
 import InfoPanel from './components/InfoPanel'
 import QuizPanel from './components/QuizPanel'
+import ClinicalGuideDrawer from './components/ClinicalGuideDrawer'
 import useStore from './store/useStore'
 import './App.css'
 
@@ -23,6 +24,7 @@ export default function App({ license, locale = 'zh' }) {
   const theme = useStore((s) => s.theme)
   const toggleTheme = useStore((s) => s.toggleTheme)
   const sidebarOpen = useStore((s) => s.sidebarOpen)
+  const [guideOpen, setGuideOpen] = useState(false)
   const infoPanelOpen = useStore((s) => s.infoPanelOpen)
   const toggleSidebar = useStore((s) => s.toggleSidebar)
   const toggleInfoPanel = useStore((s) => s.toggleInfoPanel)
@@ -110,6 +112,14 @@ export default function App({ license, locale = 'zh' }) {
           )}
           <button
             type="button"
+            className={`clin-ref-btn ${guideOpen ? 'active' : ''}`}
+            onClick={() => setGuideOpen((v) => !v)}
+            title={isZh ? '上肢神经损伤 / 下肢肌节 / 颅底孔裂 / 脊柱标志速查表' : 'Bedside reference: nerves, myotomes, foramina & levels'}
+          >
+            {isZh ? '临床速查' : 'Clin Ref'}
+          </button>
+          <button
+            type="button"
             className={`quiz-toggle-btn ${quizMode ? 'active' : ''}`}
             onClick={quizMode ? stopQuiz : () => startQuiz()}
             title={isMultiSystem ? (isZh ? '开启多系统肌肉/器官/血管/神经互动测验' : 'Start multi-system anatomy quiz') : undefined}
@@ -167,6 +177,7 @@ export default function App({ license, locale = 'zh' }) {
           </button>
         </div>
       )}
+      <ClinicalGuideDrawer open={guideOpen} onClose={() => setGuideOpen(false)} locale={locale} />
     </div>
   )
 }

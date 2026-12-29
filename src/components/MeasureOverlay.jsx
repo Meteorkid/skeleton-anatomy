@@ -1,7 +1,8 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import * as THREE from 'three'
 import useStore from '../store/useStore'
 import { computeAngleDeg, computeDistanceCm, REFERENCE_ADULT_HEIGHT_CM } from '../utils/geometryMeasure'
+import { ORTHO_REFERENCE_ANGLES } from '../data/clinicalAtlasData'
 
 const POINT_COLORS = ['#38bdf8', '#f59e0b', '#4ade80']
 
@@ -77,6 +78,7 @@ export function MeasureHud({ locale = 'zh' }) {
   const measurePoints = useStore((s) => s.measurePoints)
   const clearMeasurePoints = useStore((s) => s.clearMeasurePoints)
   const setMeasureMode = useStore((s) => s.setMeasureMode)
+  const [showRef, setShowRef] = useState(false)
 
   if (measureMode === 'off') return null
 
@@ -100,6 +102,15 @@ export function MeasureHud({ locale = 'zh' }) {
         <span className="measure-hud-step">
           {count}/{needed}
         </span>
+        <button
+          type="button"
+          className={`measure-hud-btn ${showRef ? 'active' : ''}`}
+          aria-pressed={showRef}
+          onClick={() => setShowRef((v) => !v)}
+          title={isZh ? '查看骨科/放射学正常角度参考值' : 'Orthopedic reference angles'}
+        >
+          {isZh ? '参考值' : 'Ref'}
+        </button>
         {count > 0 && (
           <button type="button" className="measure-hud-btn" onClick={clearMeasurePoints}>
             {isZh ? '清除' : 'Clear'}
@@ -151,6 +162,18 @@ export function MeasureHud({ locale = 'zh' }) {
               <i style={{ background: POINT_COLORS[idx] }} />
               {String.fromCharCode(65 + idx)}{pt.label ? ` · ${pt.label}` : ''}
             </span>
+          ))}
+        </div>
+      )}
+
+      {showRef && (
+        <div className="measure-ref-list" aria-label={isZh ? '骨科正常角度参考' : 'Orthopedic reference angles'}>
+          {ORTHO_REFERENCE_ANGLES.map((item) => (
+            <div key={item.id} className="measure-ref-row">
+              <span className="measure-ref-name">{isZh ? item.labelZh : item.labelEn}</span>
+              <strong className="measure-ref-val">{item.range}</strong>
+              <span className="measure-ref-note">{isZh ? item.noteZh : item.noteEn}</span>
+            </div>
           ))}
         </div>
       )}

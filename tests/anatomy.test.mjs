@@ -25,7 +25,7 @@ import {
 } from '../src/utils/meshBoneMap.js'
 import { computeInventoryGrid } from '../src/utils/inventoryLayout.js'
 import useStore, { buildQuizOptions, buildQuizRound, getQuizPool } from '../src/store/useStore.js'
-import { buildShareUrl, buildStarterTourViews, decodeViewState, encodeViewState, validateBookmarksPayload } from '../src/utils/viewStateUrl.js'
+import { CLINICAL_TOUR_TRACKS, buildShareUrl, buildStarterTourViews, buildTourTrackViews, decodeViewState, encodeViewState, validateBookmarksPayload } from '../src/utils/viewStateUrl.js'
 import { getCategoryMastery, getDueBoneIds, gradeSrsCard, migrateWrongListToSrs, validateStudyProgressPayload } from '../src/utils/srsEngine.js'
 import { computeAngleDeg, computeDistanceCm, SCENE_UNITS_TO_CM, validateBoneNotesPayload } from '../src/utils/geometryMeasure.js'
 import { OSTEOLOGY_PINS, getPinsForBone, getPinsForModel } from '../src/data/osteologyPins.js'
@@ -41,6 +41,19 @@ import {
   resolveBp3dBoneId,
 } from '../src/data/bp3dManifest.js'
 import { ANATOMY_SYSTEMS, MULTI_SYSTEM_KEYS, SYSTEM_PRESETS, getMultiSystemLabel } from '../src/data/multiSystemCatalog.js'
+import {
+  AXIAL_LEVEL_PRESETS,
+  BONE_CLINICAL_PROFILE_COUNT,
+  CLINICAL_GUIDE_SECTIONS,
+  MULTI_CLINICAL_PROFILE_COUNT,
+  ORTHO_REFERENCE_ANGLES,
+  formatBoneStudyMarkdown,
+  formatMultiStudyMarkdown,
+  getBoneClinicalProfile,
+  getMultiClinicalProfile,
+  matchesClinicalBoneQuery,
+  matchesClinicalMultiQuery,
+} from '../src/data/clinicalAtlasData.js'
 import {
   createGpuStateTexture,
   setBatchPartState,
@@ -621,4 +634,89 @@ test('P7: 多系统非骨/皮结构神经血管全覆盖、一键系统预设与
   assert.ok(useStore.getState().quizWrongList.includes('ulna_l'))
   st.clearQuizWrongList()
   st.resetQuizScore()
+})
+
+test('P8: 医师级临床速查库、骨科参考角、CT 横断面预设与扩展临床病例题库', () => {
+  // 1. 骨科/内脏临床速查库无 HTML 标签、支持左右与肋骨镜像
+  assert.ok(BONE_CLINICAL_PROFILE_COUNT >= 25)
+  assert.ok(MULTI_CLINICAL_PROFILE_COUNT >= 14)
+  for (const b of ['femur_l', 'femur_r', 'humerus_r', 'rib_r7', 'scaphoid_r', 'c1_atlas', 'c2_axis', 'calcaneus_r', 'mt5_r']) {
+    const cp = getBoneClinicalProfile(b)
+    assert.ok(cp, `缺少骨科速查: ${b}`)
+    for (const val of [cp.fracturesZh, cp.fracturesEn, cp.atRiskZh, cp.atRiskEn, cp.examZh, cp.examEn]) {
+      assert.ok(val && !/<\/?[a-z][^>]*>/i.test(val), `字段异常或含 HTML: ${b}`)
+    }
+  }
+  for (const k of ['heart', 'aorta', 'carotid_l', 'coronary_arteries', 'lung_r', 'liver', 'gallbladder', 'pancreas', 'spleen', 'appendix', 'kidney_r', 'brain', 'spinal_cord', 'larynx', 'uterus']) {
+    const mc = getMultiClinicalProfile(k)
+    assert.ok(mc && mc.titleZh && mc.titleEn && mc.bodyZh && mc.bodyEn, `缺少多系统临床要点: ${k}`)
+  }
+
+  // 2. 骨科参考角度与横断面 CT 层位预设边界安全
+  assert.ok(ORTHO_REFERENCE_ANGLES.length >= 6)
+  assert.equal(AXIAL_LEVEL_PRESETS.length, 6)
+  for (const lvl of AXIAL_LEVEL_PRESETS) {
+    assert.ok(lvl.pos > 0.02 && lvl.pos < 0.98)
+  }
+
+  // 3. 临床病例测验题库扩充至 >= 40 题且全双语齐备
+  assert.ok(CLINICAL_QUIZ_BONE_IDS.length >= 40, `期望 >=40 题，实际 ${CLINICAL_QUIZ_BONE_IDS.length}`)
+  for (const id of CLINICAL_QUIZ_BONE_IDS) {
+    const m = BONE_META_MAP[id]
+    assert.ok(m?.clinicalQuestion && m?.clinicalQuestionEn, `缺少双语题干: ${id}`)
+  }
+})
+
+test('P9: 临床反查搜索、床旁速查表、专科导览路线与 Markdown 摘要导出', () => {
+  // 1. 多系统临床卡片扩充至 >= 20 项（含胃/食管/结肠/膀胱/气管/膈肌）
+  assert.ok(MULTI_CLINICAL_PROFILE_COUNT >= 20, `期望 >=20 项，实际 ${MULTI_CLINICAL_PROFILE_COUNT}`)
+  for (const k of ['stomach', 'esophagus', 'colon', 'bladder', 'trachea', 'diaphragm']) {
+    assert.ok(getMultiClinicalProfile(k), `缺少多系统要点: ${k}`)
+  }
+
+  // 2. 临床反查搜索命中经典骨折/体征/神经
+  const radius = bones.find((b) => b.id === 'radius_l')
+  const fibula = bones.find((b) => b.id === 'fibula_l')
+  assert.equal(matchesBoneQuery(radius, 'Colles'), true)
+  assert.equal(matchesBoneQuery(fibula, '足下垂'), true)
+  assert.equal(matchesClinicalBoneQuery('scaphoid_r', '鼻烟窝'), true)
+  assert.equal(matchesClinicalMultiQuery('gallbladder', 'Murphy'), true)
+  assert.equal(matchesClinicalMultiQuery('appendix', 'McBurney'), true)
+
+  // 3. 4 大床旁速查表的跳转目标均有效
+  assert.equal(CLINICAL_GUIDE_SECTIONS.length, 4)
+  const validBoneIds = new Set(bones.map((b) => b.id))
+  for (const sec of CLINICAL_GUIDE_SECTIONS) {
+    assert.ok(sec.rows.length >= 6)
+    for (const r of sec.rows) {
+      if (r.jump.kind === 'bone') assert.ok(validBoneIds.has(r.jump.id), `无效骨 ID: ${r.jump.id}`)
+      else assert.ok(MULTI_SYSTEM_KEYS.has(r.jump.id), `无效多系统键: ${r.jump.id}`)
+    }
+  }
+
+  // 4. 4 条专科临床导览路线可安全校验并写入 store
+  assert.equal(CLINICAL_TOUR_TRACKS.length, 4)
+  for (const trk of CLINICAL_TOUR_TRACKS) {
+    const views = buildTourTrackViews(trk.id, true)
+    assert.ok(views.length >= 4)
+    assert.equal(validateBookmarksPayload(views).length, views.length)
+  }
+
+  // 5. Markdown 摘要生成准确
+  const mdBone = formatBoneStudyMarkdown({
+    bone: bones.find((b) => b.id === 'femur_l'),
+    meta: BONE_META_MAP.femur_l,
+    fmaId: 'FMA24475',
+    cp: getBoneClinicalProfile('femur_l'),
+    note: '记住 Garden 分型',
+    isZh: true,
+  })
+  assert.ok(mdBone.includes('FMA24475') && mdBone.includes('Garden') && mdBone.includes('记住 Garden 分型'))
+  const mdMulti = formatMultiStudyMarkdown({
+    part: { key: 'gallbladder', system: 'organs', systemName: '内脏器官', nameZh: '胆囊', nameEn: 'Gallbladder' },
+    nv: null,
+    mc: getMultiClinicalProfile('gallbladder'),
+    isZh: true,
+  })
+  assert.ok(mdMulti.includes('Murphy'))
 })

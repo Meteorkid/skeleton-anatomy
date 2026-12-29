@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react'
 import useStore from '../store/useStore'
 import { CAMERA_PRESETS } from '../utils/meshBoneMap'
-import { buildShareUrl } from '../utils/viewStateUrl'
+import { CLINICAL_TOUR_TRACKS, buildShareUrl } from '../utils/viewStateUrl'
+import { AXIAL_LEVEL_PRESETS } from '../data/clinicalAtlasData'
 
 const PRESET_LABELS_EN = {
   anterior: 'Front',
@@ -44,6 +45,7 @@ export default function ViewportToolbar({ locale = 'zh', poseGetterRef }) {
   const deleteViewBookmark = useStore((s) => s.deleteViewBookmark)
   const importViewBookmarks = useStore((s) => s.importViewBookmarks)
   const loadStarterTour = useStore((s) => s.loadStarterTour)
+  const loadTourTrack = useStore((s) => s.loadTourTrack)
   const applyViewSnapshot = useStore((s) => s.applyViewSnapshot)
   const requestCapture = useStore((s) => s.requestCapture)
   const measureMode = useStore((s) => s.measureMode)
@@ -208,6 +210,23 @@ export default function ViewportToolbar({ locale = 'zh', poseGetterRef }) {
             </button>
           </div>
           {bookmarkMsg && <div className="bookmark-msg" role="status">{bookmarkMsg}</div>}
+          <div className="tour-tracks-row" role="group" aria-label={isZh ? '专科临床导览路线' : 'Clinical tour tracks'}>
+            {CLINICAL_TOUR_TRACKS.map((trk) => (
+              <button
+                key={trk.id}
+                type="button"
+                className="tour-track-chip"
+                onClick={() => {
+                  if (trk.id === 'overview') loadStarterTour(isZh)
+                  else loadTourTrack(trk.id, isZh)
+                  setTourIndex(0)
+                  setBookmarkMsg(isZh ? `已载入「${trk.labelZh}」导览` : `Loaded ${trk.labelEn} tour`)
+                }}
+              >
+                {isZh ? trk.labelZh : trk.labelEn}
+              </button>
+            ))}
+          </div>
           <div className="bookmark-list">
             {savedViews.length === 0 ? (
               <div className="bookmark-empty">
@@ -480,6 +499,21 @@ export default function ViewportToolbar({ locale = 'zh', poseGetterRef }) {
           </>
         )}
       </div>
+      {clipPlane.axis === 'y' && (
+        <div className="toolbar-axial-row" role="group" aria-label={isZh ? '横断面快捷层位' : 'Axial CT levels'}>
+          <span className="toolbar-axial-label">{isZh ? 'CT 层位' : 'CT Level'}</span>
+          {AXIAL_LEVEL_PRESETS.map((lvl) => (
+            <button
+              key={lvl.id}
+              type="button"
+              className={`toolbar-axial-chip ${Math.abs(clipPlane.position - lvl.pos) < 0.03 ? 'active' : ''}`}
+              onClick={() => setClipPlane({ position: lvl.pos })}
+            >
+              {isZh ? lvl.labelZh : lvl.labelEn}
+            </button>
+          ))}
+        </div>
+      )}
       </div>
     </>
   )

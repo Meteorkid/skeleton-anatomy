@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import useStore from '../store/useStore'
 import { bones, getBoneById, boneCategories } from '../data/boneData'
 import { getBoneMeta } from '../data/boneAnatomyMeta'
@@ -6,6 +6,12 @@ import { getVerifiedFmaId } from '../data/bp3dManifest'
 import { getPinsForBone } from '../data/osteologyPins'
 import { getNeurovascularLink } from '../data/neurovascularLinks'
 import { getAttachedBoneIdsForMuscle, getMuscleAttachments } from '../data/muscleAttachments'
+import {
+  formatBoneStudyMarkdown,
+  formatMultiStudyMarkdown,
+  getBoneClinicalProfile,
+  getMultiClinicalProfile,
+} from '../data/clinicalAtlasData'
 import { ANATOMY_SYSTEMS } from '../data/multiSystemCatalog'
 import { EAR_OSSICLE_IDS, ESTIMATED_BONE_IDS, getPairedBoneId } from '../utils/meshBoneMap'
 
@@ -37,6 +43,17 @@ export default function InfoPanel({ locale = 'zh' }) {
   const setBoneNote = useStore((s) => s.setBoneNote)
   const noteFocusSeq = useStore((s) => s.noteFocusSeq)
   const noteInputRef = useRef(null)
+  const [copiedMsg, setCopiedMsg] = useState('')
+
+  const copyMarkdown = async (md) => {
+    try {
+      await navigator.clipboard.writeText(md)
+      setCopiedMsg(isZh ? '已复制摘要' : 'Copied')
+    } catch {
+      setCopiedMsg(isZh ? '复制失败' : 'Copy failed')
+    }
+    setTimeout(() => setCopiedMsg(''), 1800)
+  }
   const lastNoteSeqRef = useRef(noteFocusSeq)
 
   useEffect(() => {
@@ -101,6 +118,19 @@ export default function InfoPanel({ locale = 'zh' }) {
           >
             {isZh ? '隐藏剥离' : 'Hide layer'}
           </button>
+          <button
+            type="button"
+            className="info-action-btn"
+            onClick={() => copyMarkdown(formatMultiStudyMarkdown({
+              part: selectedMultiPart,
+              nv,
+              mc: getMultiClinicalProfile(selectedMultiPart.key),
+              isZh,
+            }))}
+            title={isZh ? '复制 Markdown 学习摘要（可粘贴至 Obsidian/Notion）' : 'Copy Markdown summary'}
+          >
+            {copiedMsg || (isZh ? '复制摘要' : 'Copy MD')}
+          </button>
         </div>
 
         {nv && (
@@ -119,6 +149,17 @@ export default function InfoPanel({ locale = 'zh' }) {
             </div>
           </>
         )}
+
+        {(() => {
+          const mc = getMultiClinicalProfile(selectedMultiPart.key)
+          if (!mc) return null
+          return (
+            <div className="info-section info-clinician-card">
+              <h4>{isZh ? `临床与影像要点 · ${mc.titleZh}` : `Clinical & Imaging · ${mc.titleEn}`}</h4>
+              <p>{isZh ? mc.bodyZh : mc.bodyEn}</p>
+            </div>
+          )
+        })()}
 
         {linkedParts.length > 0 && (
           <div className="info-section">
@@ -302,6 +343,21 @@ export default function InfoPanel({ locale = 'zh' }) {
             {isZh ? `对侧：${pairedBone.nameZh.slice(0, 1)}` : `Flip ${pairedBone.id.endsWith('_l') ? 'L' : 'R'}`}
           </button>
         )}
+        <button
+          type="button"
+          className="info-action-btn"
+          onClick={() => copyMarkdown(formatBoneStudyMarkdown({
+            bone,
+            meta,
+            fmaId,
+            cp: getBoneClinicalProfile(bone.id),
+            note: boneNotes[bone.id],
+            isZh,
+          }))}
+          title={isZh ? '复制 Markdown 诊疗摘要（含 TA2/FMA/骨折/笔记）' : 'Copy Markdown clinical summary'}
+        >
+          {copiedMsg || (isZh ? '复制摘要' : 'Copy MD')}
+        </button>
       </div>
 
       <div className="info-section">
@@ -407,6 +463,28 @@ export default function InfoPanel({ locale = 'zh' }) {
           <p>{isZh ? meta.clinicalNote : meta.clinicalNoteEn}</p>
         </div>
       )}
+
+      {(() => {
+        const cp = getBoneClinicalProfile(bone.id)
+        if (!cp) return null
+        return (
+          <div className="info-section info-clinician-card">
+            <h4>{isZh ? '临床诊疗速查（骨折 / 易损 / 查体）' : 'Clinical Reference (Fractures / Risks / Exam)'}</h4>
+            <div className="clinician-row">
+              <span className="clinician-tag fx">{isZh ? '经典骨折' : 'Fractures'}</span>
+              <p>{isZh ? cp.fracturesZh : cp.fracturesEn}</p>
+            </div>
+            <div className="clinician-row">
+              <span className="clinician-tag risk">{isZh ? '易损结构' : 'At Risk'}</span>
+              <p>{isZh ? cp.atRiskZh : cp.atRiskEn}</p>
+            </div>
+            <div className="clinician-row">
+              <span className="clinician-tag exam">{isZh ? '查体/影像' : 'Exam / Img'}</span>
+              <p>{isZh ? cp.examZh : cp.examEn}</p>
+            </div>
+          </div>
+        )
+      })()}
 
       {(isZh ? meta?.landmarks?.length > 0 : meta?.landmarksEn?.length > 0) && (
         <div className="info-section">

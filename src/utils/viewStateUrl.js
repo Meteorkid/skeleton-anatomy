@@ -245,3 +245,40 @@ export function buildStarterTourViews(isZh = true) {
     },
   ]
 }
+
+// 4 条面向医学生与医师的专科临床导览路线
+export const CLINICAL_TOUR_TRACKS = [
+  { id: 'overview', labelZh: '概览', labelEn: 'General' },
+  { id: 'ortho', labelZh: '骨科急诊', labelEn: 'Trauma' },
+  { id: 'spine', labelZh: '脊柱神经', labelEn: 'Spine' },
+  { id: 'skull_base', labelZh: '颅底孔裂', labelEn: 'Skull Base' },
+]
+
+export function buildTourTrackViews(trackId = 'overview', isZh = true) {
+  if (trackId === 'overview') return buildStarterTourViews(isZh)
+  const now = Date.now()
+  if (trackId === 'ortho') {
+    return [
+      { id: 'ortho_humerus', name: isZh ? '1. 肱骨干与桡神经沟' : '1. Humerus & Radial Groove', createdAt: now, snapshot: { modelMode: 'ct', selectedBone: 'humerus_l', viewMode: 'ghost', showPins: true, camera: { position: [1.9, 4.4, 2.2], target: [0.85, 4.2, 0] } } },
+      { id: 'ortho_scaphoid', name: isZh ? '2. 腕舟骨与月骨' : '2. Scaphoid & Lunate', createdAt: now + 1, snapshot: { modelMode: 'ct', selectedBone: 'scaphoid_l', viewMode: 'ghost', showPins: false, camera: { position: [2.2, 2.6, 1.5], target: [1.35, 2.55, 0.25] } } },
+      { id: 'ortho_femur', name: isZh ? '3. 股骨颈 (Garden)' : '3. Femoral Neck (Garden)', createdAt: now + 2, snapshot: { modelMode: 'ct', selectedBone: 'femur_l', viewMode: 'ghost', showPins: true, camera: { position: [1.8, 2.75, 3.1], target: [0.35, 2.45, 0] } } },
+      { id: 'ortho_fibula', name: isZh ? '4. 腓骨颈与踝' : '4. Fibular Neck & Ankle', createdAt: now + 3, snapshot: { modelMode: 'ct', selectedBone: 'fibula_l', viewMode: 'ghost', showPins: true, camera: { position: [2.0, -0.3, 2.8], target: [0.4, -0.5, 0] } } },
+      { id: 'ortho_mt5', name: isZh ? '5. 跟骨与 Jones 骨折区' : '5. Calcaneus & Jones Zone', createdAt: now + 4, snapshot: { modelMode: 'ct', selectedBone: 'mt5_l', viewMode: 'ghost', showPins: false, camera: { position: [1.4, -1.5, 1.5], target: [0.35, -1.72, 0.15] } } },
+    ]
+  }
+  if (trackId === 'spine') {
+    return [
+      { id: 'spine_c12', name: isZh ? '1. C1/C2 寰枢椎' : '1. C1/C2 Atlas-Axis', createdAt: now, snapshot: { modelMode: 'bp3d', selectedBone: 'c2_axis', viewMode: 'ghost', showPins: false, camera: { position: [1.4, 5.55, -1.8], target: [0, 5.4, 0] } } },
+      { id: 'spine_c7', name: isZh ? '2. C7 隆椎标志' : '2. C7 Vertebra Prominens', createdAt: now + 1, snapshot: { modelMode: 'ct', selectedBone: 'c7', viewMode: 'ghost', showPins: false, camera: { position: [1.3, 5.2, -2.0], target: [0, 5.05, 0] } } },
+      { id: 'spine_t12', name: isZh ? '3. T12 胸腰移行' : '3. T12 Junction', createdAt: now + 2, snapshot: { modelMode: 'ct', selectedBone: 't12', viewMode: 'ghost', showPins: false, camera: { position: [1.5, 3.85, -2.3], target: [0, 3.7, 0] } } },
+      { id: 'spine_l4', name: isZh ? '4. L4 Tuffier 线/腰穿' : '4. L4 Tuffier Line / LP', createdAt: now + 3, snapshot: { modelMode: 'ct', selectedBone: 'l4', viewMode: 'ghost', showPins: false, camera: { position: [1.5, 3.15, -2.2], target: [0, 3.05, 0] } } },
+      { id: 'spine_sacrum', name: isZh ? '5. 骶管裂孔' : '5. Sacral Hiatus', createdAt: now + 4, snapshot: { modelMode: 'ct', selectedBone: 'sacrum', viewMode: 'ghost', showPins: false, camera: { position: [1.2, 2.55, -2.5], target: [0, 2.45, 0] } } },
+    ]
+  }
+  return [
+    { id: 'sb_ethmoid', name: isZh ? '1. 筛板 (CN I)' : '1. Cribriform (CN I)', createdAt: now, snapshot: { modelMode: 'bp3d', selectedBone: 'ethmoid', viewMode: 'isolate', showPins: false, camera: { position: [0.9, 6.2, 1.3], target: [0, 5.8, 0.25] } } },
+    { id: 'sb_sphenoid', name: isZh ? '2. 蝶骨 (CN II–VI)' : '2. Sphenoid (CN II–VI)', createdAt: now + 1, snapshot: { modelMode: 'bp3d', selectedBone: 'sphenoid', viewMode: 'ghost', showPins: true, camera: { position: [1.9, 5.95, 1.4], target: [0, 5.75, 0.2] } } },
+    { id: 'sb_temporal', name: isZh ? '3. 颞骨岩部/翼点' : '3. Temporal / Pterion', createdAt: now + 2, snapshot: { modelMode: 'bp3d', selectedBone: 'temporal_l', viewMode: 'ghost', showPins: true, camera: { position: [2.2, 5.85, 0.4], target: [0.25, 5.75, 0.1] } } },
+    { id: 'sb_occipital', name: isZh ? '4. 枕骨大孔' : '4. Foramen Magnum', createdAt: now + 3, snapshot: { modelMode: 'bp3d', selectedBone: 'occipital', viewMode: 'ghost', showPins: false, camera: { position: [0.9, 5.2, -2.0], target: [0, 5.6, -0.2] } } },
+  ]
+}

@@ -137,3 +137,44 @@ export function migrateWrongListToSrs(existingSrs, wrongList, now = Date.now()) 
   }
   return changed ? next : existingSrs || {}
 }
+
+const VALID_GRADES = new Set(['again', 'hard', 'good', 'easy'])
+
+/**
+ * 校验导入的 SRS 学习进度备份（含 quizSrsMap / quizWrongList / quizScore）
+ * @param {unknown} raw
+ * @param {Set<string>} validBoneIds
+ */
+export function validateStudyProgressPayload(raw, validBoneIds) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const safeSrs = {}
+  if (raw.quizSrsMap && typeof raw.quizSrsMap === 'object' && !Array.isArray(raw.quizSrsMap)) {
+    for (const [id, card] of Object.entries(raw.quizSrsMap)) {
+      if (!validBoneIds.has(id) || !card || typeof card !== 'object') continue
+      const reps = Number.isFinite(card.reps) ? Math.max(0, Math.min(1000, Math.floor(card.reps))) : 0
+      const intervalDays = Number.isFinite(card.intervalDays) ? Math.max(0, Math.min(3650, Math.round(card.intervalDays))) : 0
+      const ease = Number.isFinite(card.ease) ? Math.max(MIN_EASE, Math.min(5, Number(card.ease.toFixed(2)))) : DEFAULT_EASE
+      const lapses = Number.isFinite(card.lapses) ? Math.max(0, Math.min(1000, Math.floor(card.lapses))) : 0
+      const dueAt = Number.isFinite(card.dueAt) && card.dueAt > 0 ? card.dueAt : Date.now()
+      const lastGrade = VALID_GRADES.has(card.lastGrade) ? card.lastGrade : null
+      const lastAt = Number.isFinite(card.lastAt) && card.lastAt > 0 ? card.lastAt : null
+      safeSrs[id] = { reps, intervalDays, ease, dueAt, lapses, lastGrade, lastAt }
+    }
+  }
+  const safeWrong = Array.isArray(raw.quizWrongList)
+    ? [...new Set(raw.quizWrongList.filter((id) => typeof id === 'string' && validBoneIds.has(id)))]
+    : []
+  let safeScore = null
+  if (raw.quizScore && typeof raw.quizScore === 'object' && !Array.isArray(raw.quizScore)) {
+    const total = Number.isFinite(raw.quizScore.total) ? Math.max(0, Math.floor(raw.quizScore.total)) : 0
+    const correct = Number.isFinite(raw.quizScore.correct) ? Math.max(0, Math.min(total, Math.floor(raw.quizScore.correct))) : 0
+    safeScore = { correct, total }
+  }
+  return {
+    quizSrsMap: migrateWrongListToSrs(safeSrs, safeWrong),
+    quizWrongList: safeWrong,
+    quizScore: safeScore,
+    cardCount: Object.keys(safeSrs).length,
+    wrongCount: safeWrong.length,
+  }
+}

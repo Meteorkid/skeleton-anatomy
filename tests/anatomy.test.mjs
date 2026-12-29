@@ -26,7 +26,7 @@ import {
 import { computeInventoryGrid } from '../src/utils/inventoryLayout.js'
 import useStore, { buildQuizOptions, buildQuizRound, getQuizPool } from '../src/store/useStore.js'
 import { buildShareUrl, buildStarterTourViews, decodeViewState, encodeViewState, validateBookmarksPayload } from '../src/utils/viewStateUrl.js'
-import { getCategoryMastery, getDueBoneIds, gradeSrsCard, migrateWrongListToSrs } from '../src/utils/srsEngine.js'
+import { getCategoryMastery, getDueBoneIds, gradeSrsCard, migrateWrongListToSrs, validateStudyProgressPayload } from '../src/utils/srsEngine.js'
 import { computeAngleDeg, computeDistanceCm, SCENE_UNITS_TO_CM, validateBoneNotesPayload } from '../src/utils/geometryMeasure.js'
 import { OSTEOLOGY_PINS, getPinsForBone, getPinsForModel } from '../src/data/osteologyPins.js'
 import { BP3D_PIN_POSITIONS } from '../src/data/osteologyPinsBp3d.js'
@@ -40,7 +40,7 @@ import {
   getVerifiedFmaId,
   resolveBp3dBoneId,
 } from '../src/data/bp3dManifest.js'
-import { ANATOMY_SYSTEMS, MULTI_SYSTEM_KEYS, getMultiSystemLabel } from '../src/data/multiSystemCatalog.js'
+import { ANATOMY_SYSTEMS, MULTI_SYSTEM_KEYS, SYSTEM_PRESETS, getMultiSystemLabel } from '../src/data/multiSystemCatalog.js'
 import {
   createGpuStateTexture,
   setBatchPartState,
@@ -551,4 +551,74 @@ test('P6: larynx/肋软骨空隙拆分工具、器官神经血供全覆盖、外
     assert.ok(attached.length >= 1, `缺失反向附着骨: ${mk}`)
     for (const id of attached) assert.ok(validBoneIds.has(id), `${mk} 含无效骨 ID: ${id}`)
   }
+})
+
+test('P7: 多系统非骨/皮结构神经血管全覆盖、一键系统预设与 SRS 进度安全导入导出', () => {
+  // 1. 所有非皮肤、非骨骼结构（41 肌群 / 34 器官 / 22 血管 / 2 神经 + 肋软骨）100% 拥有双语卡片且 relatedKeys 全有效
+  const nonBoneNonSkin = [
+    'foot_muscles_l', 'hand_muscles_l', 'shoulder_muscles_l',
+    'aorta', 'carotid_l', 'coronary_arteries', 'pulmonary_vessels',
+    'arteries_head', 'arteries_thorax', 'arteries_abdomen', 'arteries_pelvis',
+    'arteries_arm_l', 'arteries_leg_l', 'vena_cava_superior', 'vena_cava_inferior',
+    'veins_thorax', 'veins_abdomen', 'veins_pelvis', 'veins_arm_l', 'veins_leg_l',
+    'cranial_nerves', 'spinal_cord',
+  ]
+  for (const key of nonBoneNonSkin) {
+    const nv = getNeurovascularLink(key)
+    assert.ok(nv, `缺少卡片: ${key}`)
+    assert.ok(nv.nerveZh && nv.nerveEn && nv.arteryZh && nv.arteryEn && nv.actionZh && nv.actionEn)
+    for (const rk of nv.relatedKeys) {
+      assert.ok(MULTI_SYSTEM_KEYS.has(rk), `${key} 含无效 relatedKey: ${rk}`)
+    }
+  }
+  for (const [k, nv] of Object.entries(NEUROVASCULAR_LINKS)) {
+    for (const rk of nv.relatedKeys) {
+      assert.ok(MULTI_SYSTEM_KEYS.has(rk), `NEUROVASCULAR_LINKS.${k} 含无效 relatedKey: ${rk}`)
+    }
+  }
+
+  // 2. 5 套多系统预设完整并可切换
+  assert.equal(SYSTEM_PRESETS.length, 5)
+  const sysIds = ANATOMY_SYSTEMS.map((s) => s.id)
+  for (const preset of SYSTEM_PRESETS) {
+    for (const sid of sysIds) {
+      assert.ok(preset.states[sid], `预设 ${preset.id} 缺失系统 ${sid}`)
+    }
+  }
+  const st = useStore.getState()
+  st.applySystemPreset('vascular')
+  assert.equal(useStore.getState().systemStates.vessels.visible, true)
+  assert.equal(useStore.getState().systemStates.muscles.visible, false)
+  assert.equal(useStore.getState().systemStates.organs.visible, false)
+  st.applySystemPreset('all')
+  assert.equal(useStore.getState().systemStates.organs.visible, true)
+
+  // 3. SRS 进度导入校验与合并
+  const validIds = new Set(bones.map((b) => b.id))
+  const validated = validateStudyProgressPayload({
+    quizSrsMap: {
+      femur_l: { reps: 3, intervalDays: 10, ease: 0.4, lapses: 1, dueAt: 1700000000000, lastGrade: 'good' },
+      fake_bone: { reps: 9, intervalDays: 99, ease: 2.5 },
+      humerus_l: { reps: 2, intervalDays: 3, ease: 2.6, lapses: 0, dueAt: 1700000000000, lastGrade: 'bad-grade' },
+    },
+    quizWrongList: ['tibia_l', 'tibia_l', 'invalid_bone'],
+    quizScore: { correct: 12, total: 8 },
+  }, validIds)
+  assert.equal(validated.cardCount, 2)
+  assert.equal(validated.quizSrsMap.femur_l.ease, 1.3)
+  assert.equal(validated.quizSrsMap.humerus_l.lastGrade, null)
+  assert.deepEqual(validated.quizWrongList, ['tibia_l'])
+  assert.deepEqual(validated.quizScore, { correct: 8, total: 8 })
+  assert.equal(validateStudyProgressPayload('invalid', validIds), null)
+
+  const res = st.importStudyProgress({
+    quizSrsMap: { femur_l: { reps: 2, intervalDays: 4, ease: 2.5, dueAt: 1700000000000, lapses: 0, lastGrade: 'good' } },
+    quizWrongList: ['ulna_l'],
+    quizScore: { correct: 5, total: 6 },
+  }, 'merge')
+  assert.equal(res.cardCount, 1)
+  assert.ok(useStore.getState().quizSrsMap.femur_l)
+  assert.ok(useStore.getState().quizWrongList.includes('ulna_l'))
+  st.clearQuizWrongList()
+  st.resetQuizScore()
 })

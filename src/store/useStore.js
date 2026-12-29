@@ -7,7 +7,8 @@ import {
 } from '../data/boneAnatomyMeta.js'
 import { DEFAULT_CAMERA, MESH_BACKED_BONE_IDS } from '../utils/meshBoneMap.js'
 import { INVENTORY_CAMERA } from '../utils/inventoryLayout.js'
-import { getDueBoneIds, gradeSrsCard, migrateWrongListToSrs } from '../utils/srsEngine.js'
+import { getDueBoneIds, gradeSrsCard, migrateWrongListToSrs, validateStudyProgressPayload } from '../utils/srsEngine.js'
+import { SYSTEM_PRESETS } from '../data/multiSystemCatalog.js'
 import { validateBoneNotesPayload } from '../utils/geometryMeasure.js'
 import { OSTEOLOGY_PINS } from '../data/osteologyPins.js'
 import { buildStarterTourViews, validateBookmarksPayload } from '../utils/viewStateUrl.js'
@@ -429,6 +430,15 @@ const useStore = create((set, get) => ({
       },
     },
   })),
+  applySystemPreset: (presetId) => {
+    const preset = SYSTEM_PRESETS.find((p) => p.id === presetId)
+    if (!preset) return
+    set({
+      systemStates: Object.fromEntries(
+        Object.entries(preset.states).map(([k, v]) => [k, { ...v }])
+      ),
+    })
+  },
   setMultiParts: (parts) => set({ multiParts: parts }),
   selectMultiPart: (part) => set((state) => ({
     selectedMultiPart: state.selectedMultiPart?.key === part?.key ? null : part,
@@ -1151,6 +1161,32 @@ const useStore = create((set, get) => ({
       quizWrongList: [],
       quizScope: state.quizScope === 'wrong' ? 'mesh' : state.quizScope,
     }))
+  },
+  importStudyProgress: (rawPayload, mode = 'merge') => {
+    const validated = validateStudyProgressPayload(rawPayload, VALID_BONE_ID_SET)
+    if (!validated) return null
+    if (validated.cardCount === 0 && validated.wrongCount === 0 && !validated.quizScore) return null
+    set((state) => {
+      const nextSrs = mode === 'replace'
+        ? validated.quizSrsMap
+        : { ...state.quizSrsMap, ...validated.quizSrsMap }
+      const nextWrong = mode === 'replace'
+        ? validated.quizWrongList
+        : [...new Set([...state.quizWrongList, ...validated.quizWrongList])]
+      const nextScore = validated.quizScore
+        ? (mode === 'replace'
+          ? validated.quizScore
+          : {
+            correct: Math.max(state.quizScore.correct, validated.quizScore.correct),
+            total: Math.max(state.quizScore.total, validated.quizScore.total),
+          })
+        : state.quizScore
+      writeStorage('quizSrsMap', JSON.stringify(nextSrs))
+      writeStorage('quizWrongList', JSON.stringify(nextWrong))
+      if (nextScore) writeStorage('quizScore', JSON.stringify(nextScore))
+      return { quizSrsMap: nextSrs, quizWrongList: nextWrong, quizScore: nextScore }
+    })
+    return validated
   },
   updateQuizScore: (correct) => set((state) => {
     const newScore = {

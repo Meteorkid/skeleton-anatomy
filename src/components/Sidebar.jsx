@@ -2,7 +2,7 @@ import { useMemo, useEffect, useRef, useState } from 'react'
 import useStore from '../store/useStore'
 import { bones, boneCategories, getBonesByCategory } from '../data/boneData'
 import { buildAnatomyTree, matchesBoneQuery, getBoneMeta } from '../data/boneAnatomyMeta'
-import { ANATOMY_SYSTEMS } from '../data/multiSystemCatalog'
+import { ANATOMY_SYSTEMS, SYSTEM_PRESETS } from '../data/multiSystemCatalog'
 import { BP3D_CARTILAGE_COUNT } from '../data/bp3dManifest'
 import { EAR_OSSICLE_IDS, ESTIMATED_BONE_IDS } from '../utils/meshBoneMap'
 
@@ -19,6 +19,7 @@ function MultiSystemSidebar({ locale = 'zh' }) {
   const setSearch = useStore((s) => s.setSearch)
   const toggleSystemVisibility = useStore((s) => s.toggleSystemVisibility)
   const setSystemOpacity = useStore((s) => s.setSystemOpacity)
+  const applySystemPreset = useStore((s) => s.applySystemPreset)
   const selectMultiPart = useStore((s) => s.selectMultiPart)
   const unhideAll = useStore((s) => s.unhideAll)
   const sidebarOpen = useStore((s) => s.sidebarOpen)
@@ -38,6 +39,16 @@ function MultiSystemSidebar({ locale = 'zh' }) {
   }, [multiParts, searchQuery])
 
   const hiddenSet = useMemo(() => new Set(hiddenMultiKeys), [hiddenMultiKeys])
+  const activePresetId = useMemo(() => {
+    const found = SYSTEM_PRESETS.find((preset) =>
+      ANATOMY_SYSTEMS.every((sys) => {
+        const cur = systemStates[sys.id]
+        const tgt = preset.states[sys.id]
+        return cur && tgt && cur.visible === tgt.visible && Math.abs(cur.opacity - tgt.opacity) < 0.02
+      })
+    )
+    return found ? found.id : null
+  }, [systemStates])
 
   return (
     <div id="skeleton-sidebar" className={`sidebar ${sidebarOpen ? 'open' : ''}`}>
@@ -67,6 +78,19 @@ function MultiSystemSidebar({ locale = 'zh' }) {
               {isZh ? `恢复 (${hiddenMultiKeys.length})` : `Show (${hiddenMultiKeys.length})`}
             </button>
           )}
+        </div>
+        <div className="system-presets-row" role="group" aria-label={isZh ? '系统视图预设' : 'System presets'}>
+          {SYSTEM_PRESETS.map((preset) => (
+            <button
+              key={preset.id}
+              type="button"
+              className={`system-preset-chip ${activePresetId === preset.id ? 'active' : ''}`}
+              aria-pressed={activePresetId === preset.id}
+              onClick={() => applySystemPreset(preset.id)}
+            >
+              {isZh ? preset.labelZh : preset.labelEn}
+            </button>
+          ))}
         </div>
         {ANATOMY_SYSTEMS.map((sys) => {
           const st = systemStates[sys.id] || { visible: true, opacity: 1 }

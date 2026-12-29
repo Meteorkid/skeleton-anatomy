@@ -509,10 +509,50 @@ export default function QuizPanel({ locale = 'zh' }) {
   const stopQuiz = useStore((s) => s.stopQuiz)
   const resetQuizScore = useStore((s) => s.resetQuizScore)
   const clearQuizWrongList = useStore((s) => s.clearQuizWrongList)
+  const importStudyProgress = useStore((s) => s.importStudyProgress)
 
   const [showMastery, setShowMastery] = useState(false)
+  const [ioMsg, setIoMsg] = useState('')
   const dueIds = useMemo(() => getDueBoneIds(quizSrsMap), [quizSrsMap])
   const mastery = useMemo(() => getCategoryMastery(quizSrsMap, bones, boneCategories), [quizSrsMap])
+
+  const handleExportProgress = () => {
+    const payload = {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      quizSrsMap,
+      quizWrongList,
+      quizScore,
+    }
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'skeleton-anatomy-progress.json'
+    a.click()
+    URL.revokeObjectURL(url)
+    const count = Object.keys(quizSrsMap).length
+    setIoMsg(isZh ? `已导出 ${count} 条卡片` : `Exported ${count} cards`)
+    setTimeout(() => setIoMsg(''), 2200)
+  }
+
+  const handleImportProgress = async (e) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    try {
+      const parsed = JSON.parse(await file.text())
+      const res = importStudyProgress(parsed, 'merge')
+      setIoMsg(
+        res
+          ? (isZh ? `已导入 ${res.cardCount} 卡片 / ${res.wrongCount} 错题` : `Imported ${res.cardCount} cards / ${res.wrongCount} wrong`)
+          : (isZh ? '无有效进度数据' : 'No valid progress data')
+      )
+    } catch {
+      setIoMsg(isZh ? 'JSON 解析失败' : 'Invalid JSON')
+    }
+    setTimeout(() => setIoMsg(''), 2400)
+  }
 
   if (!quizMode) return null
   if (modelMode === 'male' || modelMode === 'female') {
@@ -559,6 +599,16 @@ export default function QuizPanel({ locale = 'zh' }) {
               <span className="srs-mastery-val">{m.mastered}/{m.total}</span>
             </div>
           ))}
+          <div className="srs-io-bar">
+            <button type="button" className="quiz-wrong-btn" onClick={handleExportProgress}>
+              {isZh ? '导出进度' : 'Export'}
+            </button>
+            <label className="quiz-wrong-btn srs-import-label">
+              {isZh ? '导入进度' : 'Import'}
+              <input type="file" accept="application/json,.json" hidden onChange={handleImportProgress} />
+            </label>
+            {ioMsg && <span className="srs-io-msg">{ioMsg}</span>}
+          </div>
         </div>
       )}
 

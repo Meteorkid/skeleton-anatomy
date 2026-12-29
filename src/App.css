@@ -2280,3 +2280,58 @@ body {
   background: var(--surface-hover);
   color: var(--text-muted);
 }
+
+.system-presets-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin: 0 0 8px;
+}
+
+.system-preset-chip {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 4px 7px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-hover);
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.system-preset-chip:hover {
+  border-color: var(--accent);
+  color: var(--text-primary);
+}
+
+.system-preset-chip.active {
+  background: rgba(255, 107, 53, 0.18);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.srs-io-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border);
+}
+
+.srs-import-label {
+  display: inline-flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.srs-io-msg {
+  font-size: 10px;
+  color: var(--accent);
+  margin-left: auto;
+}

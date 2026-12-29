@@ -13,6 +13,75 @@ export const ANATOMY_SYSTEMS = [
 
 export const ANATOMY_SYSTEM_BY_ID = new Map(ANATOMY_SYSTEMS.map((s) => [s.id, s]))
 
+// 多系统一键图谱预设（对标 Visible Body / BioDigital 主题视图）
+export const SYSTEM_PRESETS = [
+  {
+    id: 'all',
+    labelZh: '全系统',
+    labelEn: 'All',
+    states: {
+      skin: { visible: true, opacity: 0.16 },
+      skeleton: { visible: true, opacity: 1 },
+      muscles: { visible: false, opacity: 0.72 },
+      organs: { visible: true, opacity: 0.95 },
+      vessels: { visible: true, opacity: 0.9 },
+      nerves: { visible: true, opacity: 0.95 },
+    },
+  },
+  {
+    id: 'vascular',
+    labelZh: '血管',
+    labelEn: 'Vascular',
+    states: {
+      skin: { visible: false, opacity: 0.12 },
+      skeleton: { visible: true, opacity: 0.3 },
+      muscles: { visible: false, opacity: 0.72 },
+      organs: { visible: false, opacity: 0.3 },
+      vessels: { visible: true, opacity: 1 },
+      nerves: { visible: false, opacity: 0.95 },
+    },
+  },
+  {
+    id: 'viscera',
+    labelZh: '内脏',
+    labelEn: 'Viscera',
+    states: {
+      skin: { visible: true, opacity: 0.1 },
+      skeleton: { visible: true, opacity: 0.28 },
+      muscles: { visible: false, opacity: 0.72 },
+      organs: { visible: true, opacity: 1 },
+      vessels: { visible: true, opacity: 0.35 },
+      nerves: { visible: false, opacity: 0.95 },
+    },
+  },
+  {
+    id: 'muscle',
+    labelZh: '肌骨',
+    labelEn: 'Muscle',
+    states: {
+      skin: { visible: false, opacity: 0.12 },
+      skeleton: { visible: true, opacity: 0.95 },
+      muscles: { visible: true, opacity: 0.92 },
+      organs: { visible: false, opacity: 0.95 },
+      vessels: { visible: false, opacity: 0.9 },
+      nerves: { visible: false, opacity: 0.95 },
+    },
+  },
+  {
+    id: 'nerves',
+    labelZh: '神经',
+    labelEn: 'Nerves',
+    states: {
+      skin: { visible: false, opacity: 0.12 },
+      skeleton: { visible: true, opacity: 0.32 },
+      muscles: { visible: false, opacity: 0.72 },
+      organs: { visible: false, opacity: 0.25 },
+      vessels: { visible: false, opacity: 0.3 },
+      nerves: { visible: true, opacity: 1 },
+    },
+  },
+]
+
 // 结构键名 -> 中文名（覆盖男/女模型全部 135 个非关节结构）
 const LABELS_ZH = {
   // skin

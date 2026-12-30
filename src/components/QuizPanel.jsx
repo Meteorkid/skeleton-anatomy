@@ -5,6 +5,11 @@ import { getBoneMeta } from '../data/boneAnatomyMeta'
 import { OSTEOLOGY_PINS } from '../data/osteologyPins'
 import { ANATOMY_SYSTEMS } from '../data/multiSystemCatalog'
 import { getNeurovascularLink } from '../data/neurovascularLinks'
+import {
+  getBoneClinicalProfile,
+  getMultiClinicalProfile,
+  getMultiClinicalQuestion,
+} from '../data/clinicalAtlasData'
 import { getCategoryMastery, getDueBoneIds } from '../utils/srsEngine'
 
 const QUIZ_MODES = [
@@ -314,6 +319,16 @@ function QuizBody({
                 ? (isZh ? targetPin.descZh : targetPin.descEn)
                 : (isZh ? (answerMeta?.clinicalNote || answerBone.descriptionZh) : (answerMeta?.clinicalNoteEn || answerBone.descriptionEn))}
             </p>
+            {quizModeType !== 'landmark' && (() => {
+              const cp = getBoneClinicalProfile(answerBone.id)
+              if (!cp) return null
+              return (
+                <div className="quiz-clinician-mini">
+                  <p><strong>{isZh ? '骨折：' : 'Fx: '}</strong>{isZh ? cp.fracturesZh : cp.fracturesEn}</p>
+                  <p><strong>{isZh ? '易损：' : 'Risk: '}</strong>{isZh ? cp.atRiskZh : cp.atRiskEn}</p>
+                </div>
+              )
+            })()}
           </div>
         </div>
       )}
@@ -330,12 +345,14 @@ function MultiSystemQuizPanel({ locale = 'zh' }) {
   const options = useStore((s) => s.multiQuizOptions)
   const result = useStore((s) => s.multiQuizResult)
   const wrongKey = useStore((s) => s.multiQuizWrongKey)
+  const wrongList = useStore((s) => s.multiQuizWrongList)
   const score = useStore((s) => s.multiQuizScore)
   const streak = useStore((s) => s.multiQuizStreak)
   const setModeType = useStore((s) => s.setMultiQuizModeType)
   const setSystem = useStore((s) => s.setMultiQuizSystem)
   const nextPart = useStore((s) => s.nextMultiQuizPart)
   const submitAttempt = useStore((s) => s.submitMultiQuizAttempt)
+  const clearWrongList = useStore((s) => s.clearMultiQuizWrongList)
   const resetScore = useStore((s) => s.resetMultiQuizScore)
   const stopQuiz = useStore((s) => s.stopQuiz)
 
@@ -344,7 +361,10 @@ function MultiSystemQuizPanel({ locale = 'zh' }) {
   const target = targetKey ? partMap.get(targetKey) : null
   const wrongPart = wrongKey ? partMap.get(wrongKey) : null
   const nv = target ? getNeurovascularLink(target.key) : null
+  const mc = target ? getMultiClinicalProfile(target.key) : null
+  const cq = target ? getMultiClinicalQuestion(target.key) : null
   const sysList = ANATOMY_SYSTEMS.filter((s) => s.id !== 'skin')
+  const showChoices = modeType === 'identify' || modeType === 'clinical'
 
   useEffect(() => {
     const onKey = (e) => {
@@ -353,14 +373,14 @@ function MultiSystemQuizPanel({ locale = 'zh' }) {
       if (e.metaKey || e.ctrlKey || e.altKey) return
       if (e.key === 'h' || e.key === 'H') setShowHint((v) => !v)
       else if (e.key === 'Enter' && result) { e.preventDefault(); setShowHint(false); nextPart() }
-      else if (modeType === 'identify' && !result && /^[1-4]$/.test(e.key)) {
+      else if (showChoices && !result && /^[1-4]$/.test(e.key)) {
         const picked = options[Number(e.key) - 1]
         if (picked) submitAttempt(picked)
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [modeType, result, options, submitAttempt, nextPart])
+  }, [showChoices, result, options, submitAttempt, nextPart])
 
   const sysLabel = (sysId) => {
     const meta = ANATOMY_SYSTEMS.find((s) => s.id === sysId)
@@ -381,16 +401,22 @@ function MultiSystemQuizPanel({ locale = 'zh' }) {
       </div>
 
       <div className="quiz-controls">
-        <div className="quiz-mode-tabs" style={{ gridTemplateColumns: 'repeat(2, 1fr)' }}>
+        <div className="quiz-mode-tabs" style={{ gridTemplateColumns: 'repeat(3, 1fr)' }}>
           <button type="button" className={`quiz-tab ${modeType === 'identify' ? 'active' : ''}`} onClick={() => { setShowHint(false); setModeType('identify') }}>
             {isZh ? '识名' : 'Name'}
           </button>
           <button type="button" className={`quiz-tab ${modeType === 'find' ? 'active' : ''}`} onClick={() => { setShowHint(false); setModeType('find') }}>
             {isZh ? '寻结构' : 'Find'}
           </button>
+          <button type="button" className={`quiz-tab ${modeType === 'clinical' ? 'active' : ''}`} onClick={() => { setShowHint(false); setModeType('clinical') }}>
+            {isZh ? '临床' : 'Clinic'}
+          </button>
         </div>
         <select className="quiz-scope-select" value={sysFilter} onChange={(e) => { setShowHint(false); setSystem(e.target.value) }} aria-label={isZh ? '测验系统' : 'Quiz system'}>
           <option value="all">{isZh ? '全部系统（不含皮肤）' : 'All systems (excl. skin)'}</option>
+          <option value="wrong" disabled={wrongList.length === 0}>
+            {isZh ? `错题复习 (${wrongList.length})` : `Wrong list (${wrongList.length})`}
+          </option>
           {sysList.map((sys) => (
             <option key={sys.id} value={sys.id}>
               {isZh ? sys.name : sys.nameEn}
@@ -399,11 +425,38 @@ function MultiSystemQuizPanel({ locale = 'zh' }) {
         </select>
       </div>
 
+      {wrongList.length > 0 && (
+        <div className="quiz-wrong-bar">
+          <span>
+            {isZh
+              ? <>错题本：<strong>{wrongList.length}</strong> 项（答对移出）</>
+              : <>Wrong: <strong>{wrongList.length}</strong></>}
+          </span>
+          <div className="quiz-wrong-actions">
+            {sysFilter !== 'wrong' && (
+              <button type="button" className="quiz-wrong-btn" onClick={() => setSystem('wrong')}>
+                {isZh ? '去复习' : 'Review'}
+              </button>
+            )}
+            <button type="button" className="quiz-wrong-btn muted" onClick={clearWrongList}>
+              {isZh ? '清空' : 'Clear'}
+            </button>
+          </div>
+        </div>
+      )}
+
       {target && (
         <>
           <div className="quiz-question">
             {modeType === 'identify' ? (
               <p>{isZh ? <>请识别 3D 中高亮的<strong>青色结构</strong>：</> : <>Identify the <strong>cyan structure</strong>:</>}</p>
+            ) : modeType === 'clinical' ? (
+              <div className="quiz-clinical-target">
+                <p className="quiz-clinical-badge">{isZh ? '临床病例推理' : 'Clinical Vignette'}</p>
+                <p className="quiz-clinical-stem">
+                  {cq ? (isZh ? cq.qZh : cq.qEn) : (nv ? (isZh ? nv.actionZh : nv.actionEn) : target.nameEn)}
+                </p>
+              </div>
             ) : (
               <div className="quiz-find-target">
                 <p className="quiz-find-tip">{isZh ? '请在 3D 模型中点击以下解剖结构：' : 'Click this structure in 3D:'}</p>
@@ -424,7 +477,7 @@ function MultiSystemQuizPanel({ locale = 'zh' }) {
             </div>
           </div>
 
-          {modeType === 'identify' && (
+          {showChoices && (
             <div className="quiz-options">
               {options.map((optKey, idx) => {
                 const opt = partMap.get(optKey)
@@ -471,6 +524,11 @@ function MultiSystemQuizPanel({ locale = 'zh' }) {
                   </>
                 ) : (
                   <p style={{ marginTop: 6 }}>{isZh ? target.nameEn : target.nameZh}</p>
+                )}
+                {mc && (
+                  <div className="quiz-clinician-mini">
+                    <p><strong>{isZh ? `${mc.titleZh}：` : `${mc.titleEn}: `}</strong>{isZh ? mc.bodyZh : mc.bodyEn}</p>
+                  </div>
                 )}
               </div>
             </div>
@@ -522,6 +580,7 @@ export default function QuizPanel({ locale = 'zh' }) {
       exportedAt: new Date().toISOString(),
       quizSrsMap,
       quizWrongList,
+      multiQuizWrongList: useStore.getState().multiQuizWrongList,
       quizScore,
     }
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' })

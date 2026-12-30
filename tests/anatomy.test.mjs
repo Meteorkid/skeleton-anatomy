@@ -40,17 +40,29 @@ import {
   getVerifiedFmaId,
   resolveBp3dBoneId,
 } from '../src/data/bp3dManifest.js'
-import { ANATOMY_SYSTEMS, MULTI_SYSTEM_KEYS, SYSTEM_PRESETS, getMultiSystemLabel } from '../src/data/multiSystemCatalog.js'
+import {
+  ANATOMY_SYSTEMS,
+  MULTI_SYSTEM_KEYS,
+  SYSTEM_PRESETS,
+  computeMultiPartCameraPose,
+  getMultiSystemLabel,
+  isPosteriorMultiPart,
+} from '../src/data/multiSystemCatalog.js'
 import {
   AXIAL_LEVEL_PRESETS,
   BONE_CLINICAL_PROFILE_COUNT,
   CLINICAL_GUIDE_SECTIONS,
   MULTI_CLINICAL_PROFILE_COUNT,
+  MULTI_CLINICAL_QUESTIONS,
+  MULTI_CLINICAL_QUIZ_KEYS,
   ORTHO_REFERENCE_ANGLES,
   formatBoneStudyMarkdown,
+  formatExtraStudyMarkdown,
   formatMultiStudyMarkdown,
   getBoneClinicalProfile,
+  getExtraClinicalProfile,
   getMultiClinicalProfile,
+  getMultiClinicalQuestion,
   matchesClinicalBoneQuery,
   matchesClinicalMultiQuery,
 } from '../src/data/clinicalAtlasData.js'
@@ -683,8 +695,8 @@ test('P9: 临床反查搜索、床旁速查表、专科导览路线与 Markdown 
   assert.equal(matchesClinicalMultiQuery('gallbladder', 'Murphy'), true)
   assert.equal(matchesClinicalMultiQuery('appendix', 'McBurney'), true)
 
-  // 3. 4 大床旁速查表的跳转目标均有效
-  assert.equal(CLINICAL_GUIDE_SECTIONS.length, 4)
+  // 3. 床旁速查表（含穿刺急救与手术入路）的跳转目标均有效
+  assert.ok(CLINICAL_GUIDE_SECTIONS.length >= 6)
   const validBoneIds = new Set(bones.map((b) => b.id))
   for (const sec of CLINICAL_GUIDE_SECTIONS) {
     assert.ok(sec.rows.length >= 6)
@@ -719,4 +731,92 @@ test('P9: 临床反查搜索、床旁速查表、专科导览路线与 Markdown 
     isZh: true,
   })
   assert.ok(mdMulti.includes('Murphy'))
+})
+
+test('P10: 椎间盘突出神经根法则、多系统三模式临床测验与错题本、穿刺/手术入路速查及多系统 3D 对焦隔离', () => {
+  const validBoneIds = new Set(bones.map((b) => b.id))
+
+  // 1. BP3D 23 椎间盘 / 16 肋软骨 / 2 足底籽骨全部具备结构化临床解析与合法毗邻骨 ID
+  for (const rawName of Object.keys(BP3D_EXTRA_FMA)) {
+    const extra = getBp3dExtraInfo(rawName)
+    assert.ok(extra, `无法解析 BP3D 附属结构: ${rawName}`)
+    const ecp = getExtraClinicalProfile(extra)
+    assert.ok(ecp, `缺少附属结构临床解析: ${rawName}`)
+    assert.ok(ecp.mechanismZh && ecp.mechanismEn && ecp.deficitZh && ecp.deficitEn && ecp.redFlagZh && ecp.redFlagEn)
+    assert.ok(ecp.adjacentBoneIds.length >= 1, `${rawName} 缺少毗邻骨`)
+    for (const bid of ecp.adjacentBoneIds) {
+      assert.ok(validBoneIds.has(bid), `${rawName} 含无效毗邻骨 ID: ${bid}`)
+    }
+  }
+  const c67 = getExtraClinicalProfile(getBp3dExtraInfo('intervertebral-disc-c6-c7'))
+  assert.ok(c67.titleZh.includes('C7') && c67.deficitZh.includes('肱三头肌'))
+  const l45 = getExtraClinicalProfile(getBp3dExtraInfo('intervertebral-disc-l4-l5'))
+  assert.ok(l45.titleZh.includes('L5') && l45.mechanismZh.includes('L4'))
+  const mdDisc = formatExtraStudyMarkdown({ extra: getBp3dExtraInfo('intervertebral-disc-l5-s1'), ecp: getExtraClinicalProfile(getBp3dExtraInfo('intervertebral-disc-l5-s1')), isZh: true })
+  assert.ok(mdDisc.includes('S1') && mdDisc.includes('FMA'))
+
+  // 2. 6 大床旁临床速查表（含穿刺急救 procedures 与骨科手术入路 approaches）
+  assert.equal(CLINICAL_GUIDE_SECTIONS.length, 6)
+  const secIds = new Set(CLINICAL_GUIDE_SECTIONS.map((s) => s.id))
+  assert.ok(secIds.has('procedures') && secIds.has('approaches'))
+
+  // 3. 多系统临床病例题库（>= 25 题，双语齐备、外键合法、无直接剧透答案中文名）
+  assert.ok(MULTI_CLINICAL_QUIZ_KEYS.length >= 25)
+  for (const [key, item] of Object.entries(MULTI_CLINICAL_QUESTIONS)) {
+    assert.ok(MULTI_SYSTEM_KEYS.has(key), `多系统病例题键不存在: ${key}`)
+    assert.ok(item.qZh.length > 15 && item.qEn.length > 25, `题干过短: ${key}`)
+    const label = getMultiSystemLabel(key, 'organs')
+    const baseZh = label.nameZh.replace(/^[左右]/, '')
+    assert.ok(!item.qZh.includes(label.nameZh) && !item.qZh.includes(baseZh), `中文题干剧透答案 (${label.nameZh}): ${key}`)
+  }
+  assert.ok(getMultiClinicalQuestion('ureter_r'))
+
+  // 4. 多系统 3D 包围盒自动取景（背侧结构从 -Z 切入，腹侧从 +Z 切入）
+  assert.equal(isPosteriorMultiPart('gluteal_l'), true)
+  assert.equal(isPosteriorMultiPart('spinal_cord'), true)
+  assert.equal(isPosteriorMultiPart('heart'), false)
+  const backPose = computeMultiPartCameraPose('gluteal_l', { p: [0.4, 2.2, -0.2], s: [0.5, 0.6, 0.4] })
+  const frontPose = computeMultiPartCameraPose('heart', { p: [0.1, 4.1, 0.15], s: [0.4, 0.45, 0.35] })
+  assert.ok(backPose.position[2] < backPose.target[2])
+  assert.ok(frontPose.position[2] > frontPose.target[2])
+
+  // 5. 多系统三模式测验（clinical）+ 错题本闭环 + focusMultiPart & isolate 复位
+  const st = useStore.getState()
+  st.setModelMode('male')
+  st.setMultiParts([
+    { key: 'skin', system: 'skin', systemName: '皮肤体表', nameZh: '体表皮肤', nameEn: 'Skin', bounds: { p: [0, 2, 0], s: [2, 8, 1] } },
+    { key: 'heart', system: 'organs', systemName: '内脏器官', nameZh: '心脏', nameEn: 'Heart', bounds: { p: [0.1, 4.1, 0.15], s: [0.4, 0.45, 0.35] } },
+    { key: 'spleen', system: 'organs', systemName: '内脏器官', nameZh: '脾脏', nameEn: 'Spleen', bounds: { p: [0.5, 3.5, -0.05], s: [0.3, 0.35, 0.25] } },
+    { key: 'gluteal_l', system: 'muscles', systemName: '肌肉系统', nameZh: '左臀肌群', nameEn: 'Gluteal (L)', bounds: { p: [0.4, 2.2, -0.2], s: [0.5, 0.6, 0.4] } },
+    { key: 'aorta', system: 'vessels', systemName: '血管系统', nameZh: '主动脉', nameEn: 'Aorta', bounds: { p: [0, 3.8, 0], s: [0.3, 1.8, 0.3] } },
+  ])
+  st.clearMultiQuizWrongList()
+  st.setMultiQuizModeType('clinical')
+  st.startQuiz()
+  const targetKey = useStore.getState().multiQuizTargetKey
+  assert.ok(getMultiClinicalQuestion(targetKey))
+  const wrongOpt = useStore.getState().multiQuizOptions.find((k) => k !== targetKey)
+  st.submitMultiQuizAttempt(wrongOpt)
+  assert.equal(useStore.getState().multiQuizResult, 'wrong')
+  assert.ok(useStore.getState().multiQuizWrongList.includes(targetKey))
+  // 切换至错题复习并答对移出
+  st.setMultiQuizSystem('wrong')
+  assert.equal(useStore.getState().multiQuizTargetKey, targetKey)
+  st.submitMultiQuizAttempt(targetKey)
+  assert.equal(useStore.getState().multiQuizResult, 'correct')
+  assert.ok(!useStore.getState().multiQuizWrongList.includes(targetKey))
+  st.stopQuiz()
+  st.setMultiQuizModeType('identify')
+
+  // focusMultiPart 自动开启隐藏的肌肉图层并定位到后侧相机；取消选中时自动退出 isolate
+  st.focusMultiPart('gluteal_l')
+  assert.equal(useStore.getState().selectedMultiPart?.key, 'gluteal_l')
+  assert.equal(useStore.getState().systemStates.muscles.visible, true)
+  assert.ok(useStore.getState().cameraPreset.position[2] < -0.2)
+  st.setViewMode('isolate')
+  assert.equal(useStore.getState().viewMode, 'isolate')
+  st.selectMultiPart(useStore.getState().selectedMultiPart)
+  assert.equal(useStore.getState().selectedMultiPart, null)
+  assert.equal(useStore.getState().viewMode, 'normal')
+  st.setModelMode('ct')
 })

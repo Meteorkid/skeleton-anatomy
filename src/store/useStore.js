@@ -8,7 +8,8 @@ import {
 import { DEFAULT_CAMERA, MESH_BACKED_BONE_IDS } from '../utils/meshBoneMap.js'
 import { INVENTORY_CAMERA } from '../utils/inventoryLayout.js'
 import { getDueBoneIds, gradeSrsCard, migrateWrongListToSrs, validateStudyProgressPayload } from '../utils/srsEngine.js'
-import { SYSTEM_PRESETS } from '../data/multiSystemCatalog.js'
+import { SYSTEM_PRESETS, computeMultiPartCameraPose } from '../data/multiSystemCatalog.js'
+import { getMultiClinicalQuestion } from '../data/clinicalAtlasData.js'
 import { validateBoneNotesPayload } from '../utils/geometryMeasure.js'
 import { OSTEOLOGY_PINS } from '../data/osteologyPins.js'
 import { buildStarterTourViews, buildTourTrackViews, validateBookmarksPayload } from '../utils/viewStateUrl.js'
@@ -58,6 +59,15 @@ function loadWrongList() {
   }
 }
 
+function loadMultiWrongList() {
+  try {
+    const parsed = JSON.parse(readStorage('multiQuizWrongList', '[]'))
+    return Array.isArray(parsed) ? parsed.filter((id) => typeof id === 'string' && /^[a-z0-9_]+$/i.test(id)) : []
+  } catch {
+    return []
+  }
+}
+
 function loadSrsMap(wrongList) {
   try {
     const parsed = JSON.parse(readStorage('quizSrsMap', '{}'))
@@ -90,6 +100,7 @@ function loadBoneNotes() {
 
 const savedScore = loadSavedScore()
 const savedWrongList = loadWrongList()
+const savedMultiWrongList = loadMultiWrongList()
 const savedSrsMap = loadSrsMap(savedWrongList)
 const savedViewsList = loadSavedViews()
 const savedBoneNotes = loadBoneNotes()
@@ -197,23 +208,48 @@ function pickQuizPinId(excludeId = null) {
   return picked
 }
 
-function pickMultiQuizRound(parts, systemFilter = 'all', excludeKey = null) {
+function pickMultiQuizRound(parts, systemFilter = 'all', excludeKey = null, modeType = 'identify', wrongList = [], forcedKey = null) {
   const usable = (Array.isArray(parts) ? parts : []).filter((p) => p && p.system !== 'skin')
   if (usable.length === 0) return { targetKey: null, options: [] }
-  const scoped = systemFilter && systemFilter !== 'all'
-    ? usable.filter((p) => p.system === systemFilter)
+  const modeBase = modeType === 'clinical'
+    ? usable.filter((p) => Boolean(getMultiClinicalQuestion(p.key)))
     : usable
-  const pool = scoped.length > 0 ? scoped : usable
-  let target = pool[Math.floor(Math.random() * pool.length)]
-  let tries = 0
-  while (pool.length > 1 && target.key === excludeKey && tries < 6) {
-    target = pool[Math.floor(Math.random() * pool.length)]
-    tries++
+  const basePool = modeBase.length > 0 ? modeBase : usable
+  let scoped = basePool
+  if (systemFilter === 'wrong') {
+    const wrongSet = new Set(wrongList)
+    const matchedWrong = basePool.filter((p) => wrongSet.has(p.key))
+    if (matchedWrong.length > 0) scoped = matchedWrong
+  } else if (systemFilter && systemFilter !== 'all') {
+    const matchedSys = basePool.filter((p) => p.system === systemFilter)
+    if (matchedSys.length > 0) scoped = matchedSys
+  }
+  let target = forcedKey ? usable.find((p) => p.key === forcedKey) : null
+  if (!target) {
+    target = scoped[Math.floor(Math.random() * scoped.length)]
+    let tries = 0
+    while (scoped.length > 1 && target.key === excludeKey && tries < 6) {
+      target = scoped[Math.floor(Math.random() * scoped.length)]
+      tries++
+    }
   }
   const sameSys = shuffle(usable.filter((p) => p.key !== target.key && p.system === target.system))
   const otherSys = shuffle(usable.filter((p) => p.key !== target.key && p.system !== target.system))
   const distractors = [...sameSys, ...otherSys].slice(0, 3).map((p) => p.key)
-  return { targetKey: target.key, options: shuffle([target.key, ...distractors]), targetSystem: target.system }
+  return {
+    targetKey: target.key,
+    options: shuffle([target.key, ...distractors]),
+    targetSystem: target.system,
+    targetBounds: target.bounds || null,
+  }
+}
+
+function buildMultiQuizCamera(modeType, targetKey, targetBounds) {
+  if (modeType === 'identify' && targetBounds) {
+    const pose = computeMultiPartCameraPose(targetKey, targetBounds)
+    if (pose) return { ...pose, key: ++presetCounter }
+  }
+  return { ...DEFAULT_CAMERA, id: 'anterior', key: ++presetCounter }
 }
 
 export function buildQuizRound(targetId, scope = 'mesh', wrongList = [], modeType = 'identify', srsMap = {}) {
@@ -356,13 +392,14 @@ const useStore = create((set, get) => ({
   quizStreak: 0,
   quizScore: savedScore,
 
-  // 多系统互动测验（男/女模型：肌肉/器官/血管/神经/骨骼双模式）
-  multiQuizModeType: 'identify', // 'identify' | 'find'
-  multiQuizSystem: 'all', // 'all' | 'skeleton' | 'muscles' | 'organs' | 'vessels' | 'nerves'
+  // 多系统互动测验（男/女模型：肌肉/器官/血管/神经/骨骼三模式 + 错题本）
+  multiQuizModeType: 'identify', // 'identify' | 'find' | 'clinical'
+  multiQuizSystem: 'all', // 'all' | 'wrong' | 'skeleton' | 'muscles' | 'organs' | 'vessels' | 'nerves'
   multiQuizTargetKey: null,
   multiQuizOptions: [],
   multiQuizResult: null, // 'correct' | 'wrong' | null
   multiQuizWrongKey: null,
+  multiQuizWrongList: savedMultiWrongList,
   multiQuizScore: { correct: 0, total: 0 },
   multiQuizStreak: 0,
 
@@ -440,10 +477,43 @@ const useStore = create((set, get) => ({
     })
   },
   setMultiParts: (parts) => set({ multiParts: parts }),
-  selectMultiPart: (part) => set((state) => ({
-    selectedMultiPart: state.selectedMultiPart?.key === part?.key ? null : part,
-  })),
-  hydrateMultiPart: (part) => set({ selectedMultiPart: part }),
+  selectMultiPart: (part) => set((state) => {
+    const next = state.selectedMultiPart?.key === part?.key ? null : part
+    return {
+      selectedMultiPart: next,
+      viewMode: next === null && state.viewMode === 'isolate' ? 'normal' : state.viewMode,
+    }
+  }),
+  hydrateMultiPart: (part, shouldFly = false) => set((state) => {
+    if (!part) return { selectedMultiPart: null }
+    const pose = shouldFly && part.bounds ? computeMultiPartCameraPose(part.key, part.bounds) : null
+    const sysCfg = state.systemStates[part.system]
+    return {
+      selectedMultiPart: part,
+      systemStates: sysCfg && !sysCfg.visible
+        ? { ...state.systemStates, [part.system]: { ...sysCfg, visible: true } }
+        : state.systemStates,
+      ...(pose ? { flyToTarget: null, cameraPreset: { ...pose, key: ++presetCounter } } : {}),
+    }
+  }),
+  focusMultiPart: (keyOrPart) => set((state) => {
+    const rawKey = typeof keyOrPart === 'string' ? keyOrPart : keyOrPart?.key
+    if (!rawKey) return state
+    const matched = state.multiParts.find((p) => p.key === rawKey) || (typeof keyOrPart === 'object' ? keyOrPart : null)
+    if (!matched) return state
+    const sysCfg = state.systemStates[matched.system]
+    const pose = computeMultiPartCameraPose(matched.key, matched.bounds)
+    return {
+      selectedMultiPart: matched,
+      systemStates: sysCfg && !sysCfg.visible
+        ? { ...state.systemStates, [matched.system]: { ...sysCfg, visible: true } }
+        : state.systemStates,
+      flyToTarget: null,
+      cameraPreset: pose
+        ? { ...pose, key: ++presetCounter }
+        : { ...DEFAULT_CAMERA, id: 'anterior', key: ++presetCounter },
+    }
+  }),
   setHoveredLabel: (info) => set({ hoveredLabel: info }),
 
   selectBone: (id) => set((state) => {
@@ -538,10 +608,12 @@ const useStore = create((set, get) => ({
   }),
   hideMultiPart: (key) => set((state) => {
     if (!key || state.hiddenMultiKeys.includes(key)) return state
+    const wasSelected = state.selectedMultiPart?.key === key
     return {
       ...pushHistory(state),
       hiddenMultiKeys: [...state.hiddenMultiKeys, key],
-      selectedMultiPart: state.selectedMultiPart?.key === key ? null : state.selectedMultiPart,
+      selectedMultiPart: wasSelected ? null : state.selectedMultiPart,
+      viewMode: wasSelected && state.viewMode === 'isolate' ? 'normal' : state.viewMode,
     }
   }),
   unhideAll: () => set((state) => {
@@ -737,7 +809,9 @@ const useStore = create((set, get) => ({
   clearCameraPreset: () => set({ cameraPreset: null }),
 
   setViewMode: (mode) => set((state) => {
-    if (mode === 'isolate' && !state.selectedBone) return state
+    const isMulti = state.modelMode === 'male' || state.modelMode === 'female'
+    const hasSelection = isMulti ? Boolean(state.selectedMultiPart) : Boolean(state.selectedBone)
+    if (mode === 'isolate' && !hasSelection) return state
     if (mode === state.viewMode) return state
     return { ...pushHistory(state), viewMode: mode }
   }),
@@ -780,11 +854,13 @@ const useStore = create((set, get) => ({
   setCategory: (c) => set({ activeCategory: c }),
   setSidebarViewMode: (mode) => set({ sidebarViewMode: mode }),
 
-  // 测验控制（支持 CT/BP3D 五模式骨骼测验 + 男/女多系统双模式测验）
+  // 测验控制（支持 CT/BP3D 五模式骨骼测验 + 男/女多系统三模式测验）
   startQuiz: (initialBoneId = null) => {
     const st = get()
     if (st.modelMode === 'male' || st.modelMode === 'female') {
-      const round = pickMultiQuizRound(st.multiParts, st.multiQuizSystem, null)
+      const nextMode = initialBoneId ? 'identify' : st.multiQuizModeType
+      const effectiveSys = st.multiQuizSystem === 'wrong' && st.multiQuizWrongList.length === 0 ? 'all' : st.multiQuizSystem
+      const round = pickMultiQuizRound(st.multiParts, effectiveSys, null, nextMode, st.multiQuizWrongList, initialBoneId)
       const nextSystems = { ...st.systemStates }
       if (nextSystems.skin) nextSystems.skin = { ...nextSystems.skin, opacity: Math.min(nextSystems.skin.opacity, 0.12) }
       if (round.targetSystem && nextSystems[round.targetSystem]) {
@@ -792,15 +868,20 @@ const useStore = create((set, get) => ({
       }
       set({
         quizMode: true,
+        multiQuizModeType: nextMode,
+        multiQuizSystem: effectiveSys,
         multiQuizTargetKey: round.targetKey,
         multiQuizOptions: round.options,
         multiQuizResult: null,
         multiQuizWrongKey: null,
         selectedMultiPart: null,
+        viewMode: 'normal',
         systemStates: nextSystems,
         measureMode: 'off',
         measurePoints: [],
         contextMenu: null,
+        flyToTarget: null,
+        cameraPreset: buildMultiQuizCamera(nextMode, round.targetKey, round.targetBounds),
       })
       return
     }
@@ -881,7 +962,7 @@ const useStore = create((set, get) => ({
   }),
   setMultiQuizModeType: (modeType) => {
     const st = get()
-    const round = pickMultiQuizRound(st.multiParts, st.multiQuizSystem, st.multiQuizTargetKey)
+    const round = pickMultiQuizRound(st.multiParts, st.multiQuizSystem, st.multiQuizTargetKey, modeType, st.multiQuizWrongList)
     const nextSystems = { ...st.systemStates }
     if (round.targetSystem && nextSystems[round.targetSystem]) {
       nextSystems[round.targetSystem] = { ...nextSystems[round.targetSystem], visible: true }
@@ -894,48 +975,69 @@ const useStore = create((set, get) => ({
       multiQuizWrongKey: null,
       selectedMultiPart: null,
       systemStates: nextSystems,
+      flyToTarget: null,
+      cameraPreset: buildMultiQuizCamera(modeType, round.targetKey, round.targetBounds),
     })
   },
   setMultiQuizSystem: (sys) => {
     const st = get()
-    const round = pickMultiQuizRound(st.multiParts, sys, null)
+    const effectiveSys = sys === 'wrong' && st.multiQuizWrongList.length === 0 ? 'all' : sys
+    const round = pickMultiQuizRound(st.multiParts, effectiveSys, null, st.multiQuizModeType, st.multiQuizWrongList)
     const nextSystems = { ...st.systemStates }
     if (round.targetSystem && nextSystems[round.targetSystem]) {
       nextSystems[round.targetSystem] = { ...nextSystems[round.targetSystem], visible: true }
     }
     set({
-      multiQuizSystem: sys,
+      multiQuizSystem: effectiveSys,
       multiQuizTargetKey: round.targetKey,
       multiQuizOptions: round.options,
       multiQuizResult: null,
       multiQuizWrongKey: null,
       selectedMultiPart: null,
       systemStates: nextSystems,
+      flyToTarget: null,
+      cameraPreset: buildMultiQuizCamera(st.multiQuizModeType, round.targetKey, round.targetBounds),
     })
   },
   nextMultiQuizPart: () => {
     const st = get()
-    const round = pickMultiQuizRound(st.multiParts, st.multiQuizSystem, st.multiQuizTargetKey)
+    const effectiveSys = st.multiQuizSystem === 'wrong' && st.multiQuizWrongList.length === 0 ? 'all' : st.multiQuizSystem
+    const round = pickMultiQuizRound(st.multiParts, effectiveSys, st.multiQuizTargetKey, st.multiQuizModeType, st.multiQuizWrongList)
     const nextSystems = { ...st.systemStates }
     if (round.targetSystem && nextSystems[round.targetSystem]) {
       nextSystems[round.targetSystem] = { ...nextSystems[round.targetSystem], visible: true }
     }
     set({
+      multiQuizSystem: effectiveSys,
       multiQuizTargetKey: round.targetKey,
       multiQuizOptions: round.options,
       multiQuizResult: null,
       multiQuizWrongKey: null,
       selectedMultiPart: null,
       systemStates: nextSystems,
+      flyToTarget: null,
+      cameraPreset: buildMultiQuizCamera(st.multiQuizModeType, round.targetKey, round.targetBounds),
     })
   },
   submitMultiQuizAttempt: (pickedKey) => set((state) => {
     if (!state.multiQuizTargetKey || state.multiQuizResult) return state
     const isCorrect = pickedKey === state.multiQuizTargetKey
-    const targetPart = state.multiParts.find((p) => p.key === state.multiQuizTargetKey) || null
+    const targetKey = state.multiQuizTargetKey
+    const targetPart = state.multiParts.find((p) => p.key === targetKey) || null
+    let nextWrongList = state.multiQuizWrongList
+    if (isCorrect) {
+      if (nextWrongList.includes(targetKey)) {
+        nextWrongList = nextWrongList.filter((k) => k !== targetKey)
+        writeStorage('multiQuizWrongList', JSON.stringify(nextWrongList))
+      }
+    } else if (!nextWrongList.includes(targetKey)) {
+      nextWrongList = [...nextWrongList, targetKey]
+      writeStorage('multiQuizWrongList', JSON.stringify(nextWrongList))
+    }
     return {
       multiQuizResult: isCorrect ? 'correct' : 'wrong',
       multiQuizWrongKey: isCorrect ? null : pickedKey,
+      multiQuizWrongList: nextWrongList,
       multiQuizScore: {
         correct: state.multiQuizScore.correct + (isCorrect ? 1 : 0),
         total: state.multiQuizScore.total + 1,
@@ -944,6 +1046,13 @@ const useStore = create((set, get) => ({
       selectedMultiPart: targetPart,
     }
   }),
+  clearMultiQuizWrongList: () => {
+    writeStorage('multiQuizWrongList', '[]')
+    set((state) => ({
+      multiQuizWrongList: [],
+      multiQuizSystem: state.multiQuizSystem === 'wrong' ? 'all' : state.multiQuizSystem,
+    }))
+  },
   resetMultiQuizScore: () => set({ multiQuizScore: { correct: 0, total: 0 }, multiQuizStreak: 0 }),
   setQuizModeType: (modeType) => {
     const { quizScope, quizBone, quizPinId, quizWrongList, quizSrsMap } = get()
@@ -1170,7 +1279,7 @@ const useStore = create((set, get) => ({
   importStudyProgress: (rawPayload, mode = 'merge') => {
     const validated = validateStudyProgressPayload(rawPayload, VALID_BONE_ID_SET)
     if (!validated) return null
-    if (validated.cardCount === 0 && validated.wrongCount === 0 && !validated.quizScore) return null
+    if (validated.cardCount === 0 && validated.wrongCount === 0 && validated.multiWrongCount === 0 && !validated.quizScore) return null
     set((state) => {
       const nextSrs = mode === 'replace'
         ? validated.quizSrsMap
@@ -1178,6 +1287,9 @@ const useStore = create((set, get) => ({
       const nextWrong = mode === 'replace'
         ? validated.quizWrongList
         : [...new Set([...state.quizWrongList, ...validated.quizWrongList])]
+      const nextMultiWrong = mode === 'replace'
+        ? validated.multiQuizWrongList
+        : [...new Set([...state.multiQuizWrongList, ...validated.multiQuizWrongList])]
       const nextScore = validated.quizScore
         ? (mode === 'replace'
           ? validated.quizScore
@@ -1188,8 +1300,14 @@ const useStore = create((set, get) => ({
         : state.quizScore
       writeStorage('quizSrsMap', JSON.stringify(nextSrs))
       writeStorage('quizWrongList', JSON.stringify(nextWrong))
+      writeStorage('multiQuizWrongList', JSON.stringify(nextMultiWrong))
       if (nextScore) writeStorage('quizScore', JSON.stringify(nextScore))
-      return { quizSrsMap: nextSrs, quizWrongList: nextWrong, quizScore: nextScore }
+      return {
+        quizSrsMap: nextSrs,
+        quizWrongList: nextWrong,
+        multiQuizWrongList: nextMultiWrong,
+        quizScore: nextScore,
+      }
     })
     return validated
   },

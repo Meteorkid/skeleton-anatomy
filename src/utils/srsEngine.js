@@ -164,6 +164,9 @@ export function validateStudyProgressPayload(raw, validBoneIds) {
   const safeWrong = Array.isArray(raw.quizWrongList)
     ? [...new Set(raw.quizWrongList.filter((id) => typeof id === 'string' && validBoneIds.has(id)))]
     : []
+  const safeMultiWrong = Array.isArray(raw.multiQuizWrongList)
+    ? [...new Set(raw.multiQuizWrongList.filter((k) => typeof k === 'string' && /^[a-z0-9_]+$/i.test(k)).slice(0, 200))]
+    : []
   let safeScore = null
   if (raw.quizScore && typeof raw.quizScore === 'object' && !Array.isArray(raw.quizScore)) {
     const total = Number.isFinite(raw.quizScore.total) ? Math.max(0, Math.floor(raw.quizScore.total)) : 0
@@ -173,8 +176,10 @@ export function validateStudyProgressPayload(raw, validBoneIds) {
   return {
     quizSrsMap: migrateWrongListToSrs(safeSrs, safeWrong),
     quizWrongList: safeWrong,
+    multiQuizWrongList: safeMultiWrong,
     quizScore: safeScore,
     cardCount: Object.keys(safeSrs).length,
     wrongCount: safeWrong.length,
+    multiWrongCount: safeMultiWrong.length,
   }
 }

@@ -192,3 +192,42 @@ export function getMultiSystemLabel(rawKey, system = 'organs') {
 
 export const MULTI_SYSTEM_LABELS_COUNT = Object.keys(LABELS_ZH).length
 export const MULTI_SYSTEM_KEYS = new Set(Object.keys(LABELS_ZH))
+
+const POSTERIOR_MULTI_PATTERNS = [
+  /^back_muscles/,
+  /^trapezius/,
+  /^gluteal/,
+  /^hamstrings/,
+  /^calf/,
+  /^rotator_cuff/,
+  /^scapula/,
+  /^spine_/,
+  /^spinal_cord$/,
+  /^cerebellum$/,
+  /^kidney/,
+  /^adrenal/,
+]
+
+export function isPosteriorMultiPart(rawKey) {
+  const norm = (rawKey || '').trim().toLowerCase().replace(/\s+/g, '_')
+  return POSTERIOR_MULTI_PATTERNS.some((re) => re.test(norm))
+}
+
+// 根据多系统结构世界包围盒计算最佳相机飞行姿态（后侧结构自动从 -Z 背侧切入）
+export function computeMultiPartCameraPose(rawKey, bounds) {
+  if (!bounds || !Array.isArray(bounds.p) || bounds.p.length !== 3) return null
+  const [cx, cy, cz] = bounds.p
+  const sizeArr = Array.isArray(bounds.s) && bounds.s.length === 3 ? bounds.s : [0.5, 0.5, 0.5]
+  const maxDim = Math.max(sizeArr[0], sizeArr[1], sizeArr[2], 0.18)
+  const distance = Math.max(1.55, Math.min(7.2, maxDim * 3.2))
+  const dirZ = isPosteriorMultiPart(rawKey) ? -1 : 1
+  return {
+    id: `multi:${rawKey || 'part'}`,
+    position: [
+      Number((cx + cx * 0.22).toFixed(3)),
+      Number((cy + distance * 0.15).toFixed(3)),
+      Number((cz + distance * dirZ).toFixed(3)),
+    ],
+    target: [Number(cx.toFixed(3)), Number(cy.toFixed(3)), Number(cz.toFixed(3))],
+  }
+}

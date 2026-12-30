@@ -10,6 +10,7 @@ export default function ClinicalGuideDrawer({ open, onClose, locale = 'zh' }) {
   const closeBtnRef = useRef(null)
 
   const focusBone = useStore((s) => s.focusBone)
+  const focusMultiPart = useStore((s) => s.focusMultiPart)
   const setModelMode = useStore((s) => s.setModelMode)
   const jumpToMultiMuscle = useStore((s) => s.jumpToMultiMuscle)
   const jumpToSkeletonBone = useStore((s) => s.jumpToSkeletonBone)
@@ -46,11 +47,16 @@ export default function ClinicalGuideDrawer({ open, onClose, locale = 'zh' }) {
   const handleJump = (jump) => {
     if (!jump) return
     if (jump.kind === 'multi') {
-      // 血管/膈肌跳转多系统模型并自动开启对应系统图层
-      jumpToMultiMuscle(jump.id)
-      const st = useStore.getState()
-      const sysKey = jump.id.startsWith('carotid') ? 'vessels' : jump.id === 'diaphragm' ? 'muscles' : 'organs'
-      if (!st.systemStates[sysKey]?.visible) st.toggleSystemVisibility(sysKey)
+      const curMode = useStore.getState().modelMode
+      if (curMode === 'male' || curMode === 'female') {
+        focusMultiPart(jump.id)
+      } else {
+        jumpToMultiMuscle(jump.id)
+        const st = useStore.getState()
+        const isVessel = /^(carotid|veins_|arteries_|aorta|vena_cava|coronary|pulmonary)/.test(jump.id)
+        const sysKey = isVessel ? 'vessels' : jump.id === 'diaphragm' ? 'muscles' : 'organs'
+        if (!st.systemStates[sysKey]?.visible) st.toggleSystemVisibility(sysKey)
+      }
     } else if (jump.modelMode === 'bp3d') {
       setModelMode('bp3d')
       focusBone(jump.id)
@@ -75,7 +81,9 @@ export default function ClinicalGuideDrawer({ open, onClose, locale = 'zh' }) {
           <div>
             <h3>{isZh ? '临床床旁速查表' : 'Clinical Bedside Reference'}</h3>
             <p className="clinical-modal-sub">
-              {isZh ? '神经定位 · 肌节反射 · 颅底孔裂 · 脊柱标志（点击行一键定位 3D）' : 'Nerve lesions · Myotomes · Foramina · Levels (click to locate in 3D)'}
+              {isZh
+                ? '神经损伤 · 肌节反射 · 颅底孔裂 · 脊柱标志 · 穿刺急救 · 手术入路（点击一键定位 3D）'
+                : 'Nerves · Myotomes · Foramina · Levels · Procedures · Surgical Approaches (click to locate in 3D)'}
             </p>
           </div>
           <button

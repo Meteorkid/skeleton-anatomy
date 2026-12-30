@@ -2533,7 +2533,7 @@ body {
 }
 
 .clinical-modal {
-  width: min(720px, 100%);
+  width: min(760px, 100%);
   max-height: min(82vh, 720px);
   display: flex;
   flex-direction: column;
@@ -2572,20 +2572,29 @@ body {
 
 .clinical-modal-tabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
   padding: 10px 16px 6px;
 }
 
 .clinical-tab {
-  padding: 7px 6px;
+  padding: 7px 4px;
   border-radius: 7px;
   border: 1px solid var(--border);
   background: var(--surface-hover);
   color: var(--text-secondary);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 500;
   cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 640px) {
+  .clinical-modal-tabs {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .clinical-tab.active {
@@ -2714,4 +2723,28 @@ body {
 .tour-track-chip:hover {
   border-color: var(--accent);
   color: var(--text-primary);
+}
+
+.quiz-clinician-mini {
+  margin-top: 7px;
+  padding-top: 6px;
+  border-top: 1px dashed var(--border);
+  font-size: 11.5px;
+  line-height: 1.45;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.quiz-clinician-mini p {
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

@@ -122,12 +122,23 @@ function initMultiRecords(cloned) {
   normalizeMultiModel(cloned)
   const records = []
   const catalogParts = []
+  const meshBox = new THREE.Box3()
+  const meshCenter = new THREE.Vector3()
+  const meshSize = new THREE.Vector3()
 
   cloned.traverse((child) => {
     if (!child.isMesh) return
     const key = (child.name || child.parent?.name || 'structure').trim()
     const system = detectSystemFromAncestors(child)
-    const info = getMultiSystemLabel(key, system)
+    if (!child.geometry.boundingBox) child.geometry.computeBoundingBox()
+    meshBox.copy(child.geometry.boundingBox).applyMatrix4(child.matrixWorld)
+    meshBox.getCenter(meshCenter)
+    meshBox.getSize(meshSize)
+    const bounds = {
+      p: [Number(meshCenter.x.toFixed(4)), Number(meshCenter.y.toFixed(4)), Number(meshCenter.z.toFixed(4))],
+      s: [Number(meshSize.x.toFixed(4)), Number(meshSize.y.toFixed(4)), Number(meshSize.z.toFixed(4))],
+    }
+    const info = { ...getMultiSystemLabel(key, system), bounds }
 
     if (!child.userData.__clonedMultiMat) {
       const mat = new THREE.MeshStandardMaterial({
@@ -149,8 +160,8 @@ function initMultiRecords(cloned) {
       }
       child.material = mat
       child.userData.__clonedMultiMat = true
-      child.userData.__multiInfo = info
     }
+    child.userData.__multiInfo = info
     child.castShadow = system !== 'skin'
     child.receiveShadow = system !== 'skin'
 
@@ -170,6 +181,7 @@ function applyMultiMaterials(records, state) {
     systemStates,
     selectedKey,
     hoveredKey,
+    viewMode = 'normal',
     clipPlane,
     hiddenMultiKeys = [],
     quizMode = false,
@@ -192,6 +204,8 @@ function applyMultiMaterials(records, state) {
 
   const isQuizIdentifyPending = quizMode && multiQuizModeType === 'identify' && !multiQuizResult
   const isQuizFindPending = quizMode && multiQuizModeType === 'find' && !multiQuizResult
+  const isIsolateActive = !quizMode && viewMode === 'isolate' && Boolean(selectedKey)
+  const isGhostActive = !quizMode && viewMode === 'ghost' && Boolean(selectedKey)
 
   for (const rec of records) {
     const { mesh, material, info } = rec
@@ -201,11 +215,19 @@ function applyMultiMaterials(records, state) {
     const isSelected = !quizMode && selectedKey === info.key
     const isHovered = !isQuizIdentifyPending && hoveredKey === info.key && !isSelected
 
+    if (isIsolateActive && !isSelected) {
+      mesh.visible = false
+      continue
+    }
+
     const forceVisibleForQuiz = isQuizTarget && (isQuizIdentifyPending || Boolean(multiQuizResult))
     mesh.visible = !hiddenKeySet.has(info.key) && Boolean(sysCfg.visible || isSelected || forceVisibleForQuiz)
     if (!mesh.visible) continue
 
     let opacity = isSelected || forceVisibleForQuiz ? 1 : sysCfg.opacity
+    if (isGhostActive && !isSelected) {
+      opacity = Math.min(opacity, info.system === 'skin' ? 0.05 : 0.14)
+    }
     if (quizMode && !forceVisibleForQuiz && !isQuizWrong && info.system !== 'skin') {
       if (isQuizIdentifyPending) opacity = Math.min(opacity, 0.2)
     }
@@ -261,8 +283,10 @@ export default function MultiSystemModel({ sex = 'male', onHoverPointer, onOpenC
   const systemStates = useStore((s) => s.systemStates)
   const selectedMultiPart = useStore((s) => s.selectedMultiPart)
   const selectMultiPart = useStore((s) => s.selectMultiPart)
+  const focusMultiPart = useStore((s) => s.focusMultiPart)
   const hydrateMultiPart = useStore((s) => s.hydrateMultiPart)
   const setMultiParts = useStore((s) => s.setMultiParts)
+  const viewMode = useStore((s) => s.viewMode)
   const clipPlane = useStore((s) => s.clipPlane)
   const hiddenMultiKeys = useStore((s) => s.hiddenMultiKeys)
   const quizMode = useStore((s) => s.quizMode)
@@ -297,7 +321,7 @@ export default function MultiSystemModel({ sex = 'male', onHoverPointer, onOpenC
     const pendingSel = useStore.getState().selectedMultiPart
     if (pendingSel?.key) {
       const matched = catalogParts.find((p) => p.key === pendingSel.key)
-      if (matched) hydrateMultiPart(matched)
+      if (matched) hydrateMultiPart(matched, !pendingSel.bounds)
     }
     return () => {
       document.body.style.cursor = 'default'
@@ -316,6 +340,7 @@ export default function MultiSystemModel({ sex = 'male', onHoverPointer, onOpenC
       systemStates,
       selectedKey: selectedMultiPart?.key || null,
       hoveredKey: hoveredKeyRef.current,
+      viewMode,
       clipPlane,
       hiddenMultiKeys,
       quizMode,
@@ -324,7 +349,7 @@ export default function MultiSystemModel({ sex = 'male', onHoverPointer, onOpenC
       multiQuizResult,
       multiQuizWrongKey,
     })
-  }, [cloned, systemStates, selectedMultiPart, clipPlane, hiddenMultiKeys, quizMode, multiQuizModeType, multiQuizTargetKey, multiQuizResult, multiQuizWrongKey])
+  }, [cloned, systemStates, selectedMultiPart, viewMode, clipPlane, hiddenMultiKeys, quizMode, multiQuizModeType, multiQuizTargetKey, multiQuizResult, multiQuizWrongKey])
 
   // 半透明皮肤（opacity < 0.5）下点击自动穿透至深层可见肌肉/器官/血管
   const pickDeepTarget = (e) => {
@@ -365,11 +390,23 @@ export default function MultiSystemModel({ sex = 'male', onHoverPointer, onOpenC
     [selectMultiPart, addMeasurePoint, closeContextMenu, submitMultiQuizAttempt]
   )
 
+  const handleDoubleClick = useCallback(
+    (e) => {
+      const picked = pickDeepTarget(e)
+      if (!picked) return
+      e.stopPropagation()
+      const st = useStore.getState()
+      if (st.measureMode !== 'off' || st.quizMode) return
+      focusMultiPart(picked.info)
+    },
+    [focusMultiPart]
+  )
+
   const handleContextMenu = useCallback(
     (e) => {
-      if (!e.object?.visible) return
-      const info = e.object.userData?.__multiInfo
-      if (!info || !onOpenContextMenu) return
+      const picked = pickDeepTarget(e)
+      if (!picked || !onOpenContextMenu) return
+      const { info } = picked
       e.nativeEvent?.preventDefault?.()
       e.stopPropagation()
       onOpenContextMenu(
@@ -395,9 +432,10 @@ export default function MultiSystemModel({ sex = 'male', onHoverPointer, onOpenC
 
   const handlePointerDown = useCallback(
     (e) => {
-      if (e.pointerType !== 'touch' || !onOpenContextMenu || !e.object?.visible) return
-      const info = e.object.userData?.__multiInfo
-      if (!info) return
+      if (e.pointerType !== 'touch' || !onOpenContextMenu) return
+      const picked = pickDeepTarget(e)
+      if (!picked) return
+      const { info } = picked
       cancelLongPress()
       longPressRef.current.x = e.clientX
       longPressRef.current.y = e.clientY
@@ -418,9 +456,9 @@ export default function MultiSystemModel({ sex = 'male', onHoverPointer, onOpenC
       if (longPressRef.current.timer && Math.hypot(e.clientX - longPressRef.current.x, e.clientY - longPressRef.current.y) > 10) {
         cancelLongPress()
       }
-      if (!e.object?.visible) return
-      const info = e.object.userData?.__multiInfo
-      if (!info) return
+      const picked = pickDeepTarget(e)
+      if (!picked) return
+      const { info } = picked
       e.stopPropagation()
       if (hoveredKeyRef.current !== info.key) {
         hoveredKeyRef.current = info.key
@@ -430,6 +468,7 @@ export default function MultiSystemModel({ sex = 'male', onHoverPointer, onOpenC
           systemStates: st.systemStates,
           selectedKey: st.selectedMultiPart?.key || null,
           hoveredKey: info.key,
+          viewMode: st.viewMode,
           clipPlane: st.clipPlane,
           hiddenMultiKeys: st.hiddenMultiKeys,
           quizMode: st.quizMode,
@@ -459,6 +498,7 @@ export default function MultiSystemModel({ sex = 'male', onHoverPointer, onOpenC
       systemStates: st.systemStates,
       selectedKey: st.selectedMultiPart?.key || null,
       hoveredKey: null,
+      viewMode: st.viewMode,
       clipPlane: st.clipPlane,
       hiddenMultiKeys: st.hiddenMultiKeys,
       quizMode: st.quizMode,
@@ -475,6 +515,7 @@ export default function MultiSystemModel({ sex = 'male', onHoverPointer, onOpenC
       ref={groupRef}
       object={cloned}
       onClick={handleClick}
+      onDoubleClick={handleDoubleClick}
       onContextMenu={handleContextMenu}
       onPointerDown={handlePointerDown}
       onPointerUp={cancelLongPress}

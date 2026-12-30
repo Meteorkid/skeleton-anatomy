@@ -476,7 +476,325 @@ export const CLINICAL_GUIDE_SECTIONS = [
       { key: 'lvl_s2', nameZh: 'S2（硬膜囊下界）', nameEn: 'S2 (Dural Sac Ends)', siteZh: '双侧髂后上棘 (PSIS)', siteEn: 'PSIS dimples', deficitZh: '蛛网膜下腔终止于 S2（骶管阻滞避免穿破硬膜）', deficitEn: 'Subarachnoid space ends at S2', jump: { kind: 'bone', id: 'sacrum' } },
     ],
   },
+  {
+    id: 'procedures',
+    titleZh: '穿刺与急救',
+    titleEn: 'Procedures',
+    rows: [
+      { key: 'proc_crico', nameZh: '环甲膜穿刺 / 切开', nameEn: 'Cricothyrotomy', siteZh: '甲状软骨与环状软骨间正中膜', siteEn: 'Cricothyroid membrane (midline)', deficitZh: '紧急外科气道首选；无大血管横跨，切口勿偏离中线防伤环甲动脉支', deficitEn: 'Emergent surgical airway; stay midline between thyroid & cricoid cartilages', jump: { kind: 'multi', id: 'larynx' } },
+      { key: 'proc_chest_tube', nameZh: '胸腔穿刺 / 闭式引流', nameEn: 'Thoracostomy (Safe Triangle)', siteZh: '胸大肌外缘 · 背阔肌前缘 · 第 5 肋间', siteEn: '5th ICS, mid/anterior axillary line', deficitZh: '紧贴「下一肋骨上缘」进针，避开上位肋骨下缘肋沟内的肋间静脉-动脉-神经 (VAN)', deficitEn: 'Advance over SUPERIOR border of lower rib to spare subcostal VAN bundle', jump: { kind: 'bone', id: 'rib_l5' } },
+      { key: 'proc_pericardio', nameZh: '心包穿刺 (剑肋角)', nameEn: 'Pericardiocentesis', siteZh: '剑突与左第 7 肋软骨夹角 (Larrey 点)', siteEn: 'Left xiphocostal angle', deficitZh: '针尖与腹壁成 30°–45° 朝向左肩峰方向缓慢负压进针，超声引导避开胸廓内动脉与肝左叶', deficitEn: 'Aim 30°–45° toward left shoulder under ultrasound guidance, sparing internal thoracic a.', jump: { kind: 'bone', id: 'sternum' } },
+      { key: 'proc_lp', nameZh: '腰椎穿刺 (蛛网膜下腔)', nameEn: 'Lumbar Puncture', siteZh: 'L3–L4 或 L4–L5 棘突间隙 (Tuffier 线)', siteEn: 'L3–L4 or L4–L5 interspace', deficitZh: '层次：皮肤→皮下→棘上韧带→棘间韧带→黄韧带(突破感)→硬脊膜→蛛网膜；避开成人 L1–L2 圆锥', deficitEn: 'Skin → supraspinous → interspinous → ligamentum flavum (pop) → dura → arachnoid', jump: { kind: 'bone', id: 'l4' } },
+      { key: 'proc_bm', nameZh: '成人骨髓穿刺 / 活检', nameEn: 'Bone Marrow Biopsy', siteZh: '髂后上棘 (PSIS) 首选 / 髂前上棘', siteEn: 'Posterior superior iliac spine (PSIS)', deficitZh: '皮质较薄、骨髓腔丰富且深面无重要脏器大血管；避开臀上神经出坐骨大孔路径', deficitEn: 'Broad marrow space without underlying viscera; avoid superior gluteal neurovascular exit', jump: { kind: 'bone', id: 'hip_l' } },
+      { key: 'proc_io', nameZh: '胫骨近端骨髓腔输液 (IO)', nameEn: 'Proximal Tibial IO Access', siteZh: '胫骨粗隆内下方 1–2 cm 平坦骨面', siteEn: '1–2 cm medial & distal to tibial tuberosity', deficitZh: '休克/心搏骤停快速血管替代通路；垂直或略向尾侧进针，严禁朝头侧刺入儿童近端骨骺板', deficitEn: 'Rapid resuscitation access; angle slightly caudal in pediatrics to spare proximal physis', jump: { kind: 'bone', id: 'tibia_l' } },
+      { key: 'proc_fem_cvc', nameZh: '股静脉穿刺置管 (NAVEL)', nameEn: 'Femoral Venous Access', siteZh: '腹股沟韧带下方 1–2 cm 股动脉搏动内侧', siteEn: '1–2 cm below inguinal lig., medial to pulse', deficitZh: '由外向内排列：股神经(N)-股动脉(A)-股静脉(V)-股管空隙(E)-淋巴(L)；高位穿刺易致腹膜后血肿', deficitEn: 'Lateral-to-medial: Nerve–Artery–Vein–Empty–Lymphatics; high puncture risks retroperitoneal bleed', jump: { kind: 'multi', id: 'veins_leg_l' } },
+      { key: 'proc_caudal', nameZh: '骶管硬膜外阻滞', nameEn: 'Caudal Epidural Block', siteZh: '双侧骶角之间骶管裂孔', siteEn: 'Sacral hiatus between sacral cornua', deficitZh: '穿透骶尾背侧韧带进入硬膜外腔，进针深度不可超过 S2 水平以防误穿硬膜囊', deficitEn: 'Pierce sacrococcygeal ligament; do not advance above S2 dural sac termination', jump: { kind: 'bone', id: 'sacrum' } },
+    ],
+  },
+  {
+    id: 'approaches',
+    titleZh: '手术入路',
+    titleEn: 'Approaches',
+    rows: [
+      { key: 'app_deltopec', nameZh: '肩胸大肌-三角肌入路', nameEn: 'Deltopectoral Approach', siteZh: '三角肌(腋神经) ↔ 胸大肌(胸前神经)', siteEn: 'Deltoid (axillary) ↔ Pec major (pectoral)', deficitZh: '浅层游离并保护三角肌胸大肌沟内的「头静脉」；深层联合腱内侧注意肌皮神经、下缘注意腋神经', deficitEn: 'Preserve cephalic vein in groove; protect musculocutaneous medially & axillary nerve inferiorly', jump: { kind: 'bone', id: 'humerus_l' } },
+      { key: 'app_hum_ant', nameZh: '肱骨干前外侧入路', nameEn: 'Anterolateral Humerus', siteZh: '肱肌内侧部(肌皮) ↔ 外侧部(桡神经)', siteEn: 'Dual-innervated brachialis split', deficitZh: '利用肱肌双重神经支配纵行劈开肌腹；远端外侧必须辨认自肌间隔穿出的桡神经主干', deficitEn: 'Splits dual-innervated brachialis; identify radial nerve piercing lateral intermuscular septum distally', jump: { kind: 'bone', id: 'humerus_l' } },
+      { key: 'app_hum_post', nameZh: '肱骨干后方入路', nameEn: 'Posterior Triceps Approach', siteZh: '肱三头肌长头与外侧头间隙', siteEn: 'Triceps long ↔ lateral heads', deficitZh: '深层切开内侧头前必须先在桡神经沟内全程显露并保护「桡神经与肱深动脉」', deficitEn: 'Identify and protect radial nerve & profunda brachii artery in spiral groove before deep incision', jump: { kind: 'bone', id: 'humerus_l' } },
+      { key: 'app_radius_henry', nameZh: '桡骨掌侧 Henry 入路', nameEn: 'Volar Henry (Radius)', siteZh: '肱桡肌(桡) ↔ 旋前圆肌/桡侧腕屈肌(正中)', siteEn: 'Brachioradialis (radial) ↔ PT/FCR (median)', deficitZh: '全程神经间平面暴露桡骨全长；近端旋后肌浅深层间避开骨间后神经(PIN)，掌侧牵开保护桡动脉', deficitEn: 'True internervous plane; supinate forearm proximally to displace PIN away from surgical field', jump: { kind: 'bone', id: 'radius_l' } },
+      { key: 'app_cts', nameZh: '腕管切开减压入路', nameEn: 'Carpal Tunnel Release', siteZh: '掌长肌腱尺侧 · 环指桡侧纵轴线', siteEn: 'Ulnar to palmaris longus, inline with 4th ray', deficitZh: '纵行切开腕横韧带（屈肌支持带），严禁偏桡侧误伤正中神经「鱼际返支」及偏远端掌浅弓', deficitEn: 'Divide flexor retinaculum ulnarly to spare recurrent motor branch of median nerve & palmar arch', jump: { kind: 'bone', id: 'lunate_l' } },
+      { key: 'app_hip_post', nameZh: '髋后外侧 / 直接外侧入路', nameEn: 'Posterior / Lateral Hip', siteZh: '后路劈臀大肌；外侧 Hardinge 劈臀中肌', siteEn: 'Kocher-Langenbeck / Hardinge lateral', deficitZh: '后路将切断的短外旋肌群向后翻开以遮挡保护「坐骨神经」；外侧路臀中肌劈开勿超转子尖上方 5 cm 防伤臀上神经', deficitEn: 'Posterior: reflect short external rotators over sciatic nerve; Lateral: stay <5 cm above trochanter (sup. gluteal n.)', jump: { kind: 'bone', id: 'femur_l' } },
+      { key: 'app_knee_med', nameZh: '膝内侧髌旁入路 (TKA)', nameEn: 'Medial Parapatellar Knee', siteZh: '股四头肌腱内缘 · 髌骨内缘 · 胫骨结节内侧', siteEn: 'Medial border of quad tendon & patella', deficitZh: '全膝关节置换标准入路；皮下注意保护隐神经髌下支（术后前外侧皮肤麻木常见原因）', deficitEn: 'Workhorse TKA exposure; protect infrapatellar branch of saphenous nerve subcutaneously', jump: { kind: 'bone', id: 'patella_l' } },
+      { key: 'app_ankle_lat', nameZh: '外踝直接外侧 / 后外侧入路', nameEn: 'Lateral / Posterolateral Ankle', siteZh: '腓骨短肌(腓浅) ↔ 踇长屈肌(胫神经)', siteEn: 'Peroneals (sup. fibular) ↔ FHL (tibial)', deficitZh: '直接外侧近端前方慎防损伤穿出深筋膜的腓浅神经；后外侧入路皮下必须游离保护「腓肠神经」与小隐静脉', deficitEn: 'Protect superficial fibular nerve anteriorly and sural nerve / small saphenous vein posterolaterally', jump: { kind: 'bone', id: 'fibula_l' } },
+    ],
+  },
 ]
+
+// 多系统双语临床病例推理题库（题干隐藏答案结构名，支持男/女多系统模型临床测验）
+export const MULTI_CLINICAL_QUESTIONS = {
+  heart: {
+    qZh: '胸片示心胸比 > 0.52，听诊于左第 5 肋间锁骨中线内侧闻及舒张期隆隆样杂音，受累瓣膜所属的核心泵血器官是？',
+    qEn: 'PA chest radiograph shows cardiothoracic ratio > 0.52 with a rumbling diastolic murmur at the left 5th ICS midclavicular line. Which central organ houses the affected valve?',
+  },
+  coronary_arteries: {
+    qZh: '急性胸痛患者心电图 II、III、aVF 导联 ST 段弓背向上抬高并伴二度房室传导阻滞，急性闭塞的血管属于？',
+    qEn: 'Acute chest pain with ST-segment elevation in leads II, III, and aVF complicated by AV nodal block indicates occlusion within which vascular tree?',
+  },
+  aorta: {
+    qZh: '高血压患者突发胸背部撕裂样剧痛，双上肢收缩压相差 30 mmHg，CTA 见升段与弓部真假双腔内膜片，受累主干血管是？',
+    qEn: 'Sudden tearing chest-to-back pain with a 30 mmHg inter-arm BP differential and an ascending intimal flap on CTA involves which great vessel?',
+  },
+  carotid_l: {
+    qZh: '于甲状软骨上缘（C4 水平）分为颅内与颌面两大分支，其分叉处窦部受压可诱发迷走反射性心动过缓的颈部动脉是？',
+    qEn: 'Which neck artery bifurcates at the C4 upper thyroid cartilage level and contains a baroreceptor sinus capable of triggering reflex bradycardia?',
+  },
+  vena_cava_superior: {
+    qZh: '右肺尖恶性肿瘤压迫纵隔导致头面部及双上肢水肿、颈静脉怒张与前胸壁浅表静脉曲张，受阻的回心大静脉是？',
+    qEn: 'Facial/upper-extremity edema, distended neck veins, and chest wall venous collaterals from a right apical mass result from obstruction of which vein?',
+  },
+  lung_r: {
+    qZh: '幼儿误吸花生米或气管插管过深时，因同侧主支气管更粗、更短且走行更陡直而最常受累的一侧呼吸器官是？',
+    qEn: 'Because its main bronchus is wider, shorter, and more vertical, aspirated foreign bodies or deep endotracheal tubes preferentially enter which organ?',
+  },
+  trachea: {
+    qZh: '由 C 形透明软骨环支撑、于胸骨角（T4–T5）水平形成隆嵴并向左右两侧分叉的纵隔主气道结构是？',
+    qEn: 'Supported by C-shaped hyaline cartilage rings, which midline airway structure bifurcates at the carina (T4–T5 sternal angle level)?',
+  },
+  larynx: {
+    qZh: '甲状腺全切术后患者出现声音嘶哑，严重双侧神经受损时可因声带内收引发急性吸气性喘鸣与窒息，受累发声气道器官是？',
+    qEn: 'Hoarseness or acute stridor due to vocal fold adduction after total thyroidectomy reflects nerve injury to which phonatory airway organ?',
+  },
+  diaphragm: {
+    qZh: '由 C3–C5 神经支配，分别在 T8、T10、T12 水平开设三大裂孔供腔静脉、消化道与大动脉穿过的圆顶状骨骼肌是？',
+    qEn: 'Innervated by C3–C5, which dome-shaped muscle features major apertures at T8, T10, and T12 for the IVC, GI tract, and descending aorta?',
+  },
+  esophagus: {
+    qZh: '全长存在距门齿 15/25/40 cm 三处生理狭窄，剧烈呕吐后突发胸痛与纵隔气肿（Boerhaave 综合征）提示全层破裂的器官是？',
+    qEn: 'Marked by three anatomic constrictions (~15, 25, 40 cm), which muscular tube suffers transmural rupture with pneumomediastinum after forceful retching (Boerhaave)?',
+  },
+  stomach: {
+    qZh: '后壁慢性消化性溃疡穿孔易侵蚀深面紧邻动脉干致大呕血黑便，且壁细胞分泌内因子促进维生素 B₁₂ 吸收的上消化道囊袋器官是？',
+    qEn: 'Which J-shaped digestive organ secretes intrinsic factor and risks gastroduodenal artery erosion when a posterior peptic ulcer perforates?',
+  },
+  liver: {
+    qZh: '接收门静脉与固有动脉双重血供、按血管分布划分为 8 个 Couinaud 功能段，外伤大出血可用 Pringle 手法临时阻断入流的器官是？',
+    qEn: 'Divided into eight functional Couinaud segments with dual portal-arterial inflow controlled by the Pringle maneuver, which organ is this?',
+  },
+  gallbladder: {
+    qZh: '右上腹深压时嘱患者深吸气出现疼痛性吸气骤停（Murphy 征阳性），微创切除须在 Calot 三角内辨认供血动脉的器官是？',
+    qEn: 'Inspiratory arrest during RUQ palpation (positive Murphy sign) points to acute inflammation of which organ dissected via Calot triangle?',
+  },
+  pancreas: {
+    qZh: '头部肿瘤常引起无痛性梗阻性黄疸伴肿大无痛胆囊（Courvoisier 征），重症炎症可见脐周 Cullen 征的腹膜后腺体是？',
+    qEn: 'Head tumors classically produce painless jaundice with a nontender palpable gallbladder (Courvoisier sign) in which retroperitoneal exocrine-endocrine gland?',
+  },
+  spleen: {
+    qZh: '位于左第 9–11 肋深面、腹部闭合性钝挫伤最易破裂，且膈下积血可牵涉引起左肩痛（Kehr 征）的淋巴造血器官是？',
+    qEn: 'Protected by left ribs 9–11, which solid organ is most frequently ruptured in blunt abdominal trauma, causing referred left shoulder pain (Kehr sign)?',
+  },
+  appendix: {
+    qZh: '急性炎症典型表现为脐周牵涉痛数小时后转移并固定于右髂前上棘与脐连线中外 1/3 交点（McBurney 点）的结构是？',
+    qEn: 'Periumbilical pain migrating to tenderness one-third along the line from the right ASIS to the umbilicus (McBurney point) characterizes inflammation of which structure?',
+  },
+  colon: {
+    qZh: '肠系膜上、下动脉交界处的脾曲（Griffiths 点）在低灌注休克时极易发生缺血性黏膜坏死便血，该消化道节段属于？',
+    qEn: 'Hypoperfusion across the Griffiths watershed point at the splenic flexure classically causes ischemic mucosal sloughing in which bowel structure?',
+  },
+  kidney_l: {
+    qZh: '肋脊角叩击痛阳性且因上方无肝右叶压迫而位置较对侧略高 1–2 cm，直接接受腹主动脉侧支灌注的成对滤过器官是？',
+    qEn: 'Sitting 1–2 cm higher than its contralateral partner and assessed via costovertebral angle percussion tenderness, which left retroperitoneal organ is this?',
+  },
+  ureter_l: {
+    qZh: '全程有 3 处生理狭窄易嵌顿草酸钙结石致剧烈绞痛，盆段在女性子宫动脉下方穿过（“桥下流水”）的肌性管道是？',
+    qEn: 'Featuring three stone-impaction narrowings and passing inferior to the uterine artery ("water under the bridge"), which retroperitoneal duct is this?',
+  },
+  bladder: {
+    qZh: '充盈状态下遭受下腹钝击易在覆有腹膜的顶壁发生腹膜内破裂，而骨盆骨折多致其腹膜外破裂的储尿器官是？',
+    qEn: 'Blunt trauma when distended ruptures its peritonealized dome intraperitoneally, whereas pelvic ring fractures cause extraperitoneal tears of which organ?',
+  },
+  uterus: {
+    qZh: '受盆内脏神经与交感丛支配，两侧主韧带内供血动脉横跨输尿管前上方，切除术中须严防误扎输尿管的女性盆腔器官是？',
+    qEn: 'Supplied by vessels crossing superior-anterior to the ureters within the cardinal ligaments, which female pelvic muscular organ is this?',
+  },
+  brain: {
+    qZh: '左侧中动脉 (MCA) 主干栓塞可导致右侧面肌及上肢重于下肢的偏瘫，并伴发运动性或感觉性失语，受累中枢结构是？',
+    qEn: 'Occlusion of its left middle arterial trunk produces contralateral face/arm-predominant hemiparesis with Broca or Wernicke aphasia. Which CNS organ is affected?',
+  },
+  spinal_cord: {
+    qZh: '成人下端圆锥终止于 L1–L2 水平，若发生半切损伤（Brown-Séquard）会出现同侧深感觉/运动丧失与对侧痛温觉丧失的结构是？',
+    qEn: 'Terminating at L1–L2 in adults, hemisection of which structure produces ipsilateral motor/proprioception loss and contralateral pain/temperature loss?',
+  },
+  deltoid_l: {
+    qZh: '肱骨外科颈骨折伤及腋神经后，患者肩部外侧圆隆塌陷呈“方肩”且主动外展上臂 15°–90° 丧失，瘫痪的肌群是？',
+    qEn: 'Axillary nerve injury from a surgical neck fracture flattens the shoulder contour and abolishes 15°–90° arm abduction due to paralysis of which muscle?',
+  },
+  gluteal_l: {
+    qZh: '臀上神经 (L4–S1) 受损导致患侧单腿站立时对侧骨盆下沉（Trendelenburg 征阳性），功能障碍的髋周肌群是？',
+    qEn: 'Superior gluteal nerve palsy causes the contralateral pelvis to droop during single-leg stance (positive Trendelenburg sign) due to weakness of which muscle group?',
+  },
+  shin_muscles_l: {
+    qZh: '腓骨颈骨折压迫腓深神经后患者踝关节背伸无力、行走呈高抬腿“跨阈步态”（足下垂），受累的小腿肌群是？',
+    qEn: 'Fibular neck trauma injuring the deep fibular nerve produces foot drop and a steppage gait by denervating which anterior leg muscle compartment?',
+  },
+}
+
+export const MULTI_CLINICAL_QUIZ_KEYS = Object.keys(MULTI_CLINICAL_QUESTIONS)
+
+export function getMultiClinicalQuestion(rawKey) {
+  if (!rawKey) return null
+  const norm = rawKey.trim().toLowerCase().replace(/\s+/g, '_')
+  if (MULTI_CLINICAL_QUESTIONS[norm]) return MULTI_CLINICAL_QUESTIONS[norm]
+  const baseL = norm.replace(/_r$/, '_l')
+  return MULTI_CLINICAL_QUESTIONS[baseL] || null
+}
+
+function mapVertebraTokenToBoneId(token) {
+  const t = (token || '').toLowerCase()
+  if (t === 'c1') return 'c1_atlas'
+  if (t === 'c2') return 'c2_axis'
+  if (t === 's1') return 'sacrum'
+  if (/^[ctl]\d+$/.test(t)) return t
+  return null
+}
+
+// BP3D 242 精细模型附属结构（23 椎间盘 / 16 肋软骨 / 2 足底籽骨）临床深度解析
+export function getExtraClinicalProfile(extra) {
+  if (!extra || !extra.id) return null
+  const raw = extra.id.replace(/^extra:/, '').toLowerCase()
+
+  const discMatch = raw.match(/^intervertebral-disc-([ctl]\d+)-([ctls]\d+)$/)
+  if (discMatch) {
+    const upper = discMatch[1].toUpperCase()
+    const lower = discMatch[2].toUpperCase()
+    const adjacentBoneIds = [mapVertebraTokenToBoneId(discMatch[1]), mapVertebraTokenToBoneId(discMatch[2])].filter(Boolean)
+    const pair = `${upper}-${lower}`
+
+    if (upper.startsWith('C')) {
+      const rootNum = lower === 'T1' ? 'C8' : lower
+      const specific = {
+        'C4-C5': {
+          zh: '后外侧突出常压迫 C5 神经根：肩外侧袖章区麻木、三角肌外展减弱，肱二头肌反射可受累。',
+          en: 'Posterolateral herniation compresses C5 root: lateral shoulder numbness & weak deltoid abduction.',
+        },
+        'C5-C6': {
+          zh: '颈椎高频突出节段！压迫 C6 神经根：拇指/食指麻木，屈肘与桡侧伸腕减弱，肱二头肌/肱桡肌反射减弱。',
+          en: 'High-frequency cervical level! Compresses C6 root: thumb/index paresthesia, weak biceps/wrist extension, diminished biceps/brachioradialis reflex.',
+        },
+        'C6-C7': {
+          zh: '最常见颈椎间盘突出节段！压迫 C7 神经根：中指麻木，肱三头肌伸肘与屈腕减弱，肱三头肌反射减弱。',
+          en: 'Most common cervical disc herniation! Compresses C7 root: middle finger paresthesia, weak triceps/wrist flexion, diminished triceps reflex.',
+        },
+        'C7-T1': {
+          zh: '压迫 C8 神经根（经 C7–T1 椎间孔穿出）：环指/小指麻木，手内在肌与屈指握力减弱。',
+          en: 'Compresses C8 root: ring/little finger paresthesia and intrinsic hand / finger flexor weakness.',
+        },
+      }[pair]
+      return {
+        titleZh: `神经根定位法则（主累 ${rootNum} 根）`,
+        titleEn: `Cervical Root Rule (${rootNum} Root)`,
+        mechanismZh: `颈神经根自同序数椎体上方穿出（C8 自 C7–T1 穿出），故 ${upper}–${lower} 后外侧突出压迫「${rootNum} 神经根」；中央型大突出可压迫颈髓致四肢上运动神经元征（Hoffmann 征阳性）。`,
+        mechanismEn: `Cervical roots exit above their numbered pedicle (C8 at C7–T1), so ${upper}–${lower} posterolateral herniation compresses the ${rootNum} root; central extrusion risks cervical myelopathy.`,
+        deficitZh: specific?.zh || `后外侧突出主要累及 ${rootNum} 神经根（颈枕肩部放射痛）；钩椎关节（Luschka 关节）骨赘增生易合并椎间孔狭窄。`,
+        deficitEn: specific?.en || `Posterolateral herniation affects the ${rootNum} nerve root; uncovertebral (Luschka) osteophytes narrow the neural foramen.`,
+        redFlagZh: 'Spurling 压颈试验可诱发上肢放射痛；若伴踩棉花感、束带感或病理征阳性提示脊髓型颈椎病，忌粗暴手法推拿。',
+        redFlagEn: 'Positive Spurling maneuver reproduces radicular pain; gait instability or hyperreflexia signals cervical spondylotic myelopathy.',
+        adjacentBoneIds,
+      }
+    }
+
+    if (upper.startsWith('T')) {
+      const isJunction = pair === 'T12-L1'
+      return {
+        titleZh: isJunction ? '胸腰交界与脊髓圆锥毗邻' : '胸段椎管狭窄与脊髓压迫',
+        titleEn: isJunction ? 'Thoracolumbar Conus Level' : 'Thoracic Canal & Myelopathy',
+        mechanismZh: isJunction
+          ? 'T12–L1 处于较固定的后凸胸椎向活动前凸腰椎的力学转换点，后方紧邻成人脊髓圆锥 (L1–L2)。'
+          : `胸椎受肋笼保护活动度小，椎间盘突出相对少见（多伴钙化），但胸段椎管容积狭小、脊髓血供属分水岭区。`,
+        mechanismEn: isJunction
+          ? 'Mechanical transition between rigid thoracic kyphosis and mobile lumbar lordosis, directly anterior to the adult conus medullaris.'
+          : 'Rib-cage stability makes thoracic herniation uncommon (often calcified), but the narrow thoracic canal leaves the cord vulnerable.',
+        deficitZh: isJunction
+          ? '突出可引起上+下运动神经元混合体征、鞍区感觉异常及早期膀胱直肠括约肌功能障碍（圆锥综合征）。'
+          : '一旦突出极易压迫胸髓产生肋间带状束带痛及下肢痉挛性截瘫、腱反射亢进、Babinski 征阳性（感觉平面参考：T4 乳头、T6 剑突、T10 脐）。',
+        deficitEn: isJunction
+          ? 'Compression produces mixed UMN/LMN deficits, perianal sensory loss, and early bowel/bladder dysfunction (conus medullaris syndrome).'
+          : 'Cord compression causes band-like thoracic pain and UMN signs (spasticity, hyperreflexia, Babinski+; dermatomes: T4 nipple, T6 xiphoid, T10 umbilicus).',
+        redFlagZh: '胸髓耐受压迫差，后路单纯椎板切除牵拉脊髓风险高，多需侧前方或经椎弓根入路减压。',
+        redFlagEn: 'Avoid cord retraction during decompression; posterolateral/transthoracic approaches are preferred over simple laminectomy.',
+        adjacentBoneIds,
+      }
+    }
+
+    // Lumbar discs (L1-L2 .. L5-S1)
+    const traversingRoot = lower
+    const exitingRoot = upper
+    const specificL = {
+      'L3-L4': {
+        zh: '后外侧突出压迫行走根 L4：大腿前侧至小腿内侧/内踝麻木，胫骨前肌踝背伸减弱，膝腱反射减弱；股神经牵拉试验阳性。',
+        en: 'Posterolateral herniation compresses traversing L4 root: medial leg/malleolus numbness, weak ankle dorsiflexion, diminished patellar reflex.',
+      },
+      'L4-L5': {
+        zh: '最常见腰突节段之一！后外侧突出压迫行走根 L5：小腿外侧及足背第 1 趾蹼麻木，踇长伸肌（踇背伸）与足背伸减弱；直腿抬高试验阳性。',
+        en: 'Top lumbar herniation level! Posterolateral compresses traversing L5 root: lateral leg/dorsal foot numbness & weak great-toe (EHL) dorsiflexion.',
+      },
+      'L5-S1': {
+        zh: '最常见腰突节段之一！后外侧突出压迫行走根 S1：小腿后侧、外踝及足外侧缘麻木，跖屈（踮脚尖）无力，跟腱反射减弱。',
+        en: 'Top lumbar herniation level! Posterolateral compresses traversing S1 root: lateral foot numbness, weak plantarflexion, diminished Achilles reflex.',
+      },
+    }[pair]
+    return {
+      titleZh: `行走根 ${traversingRoot} vs 出口根 ${exitingRoot}`,
+      titleEn: `Traversing ${traversingRoot} vs. Exiting ${exitingRoot}`,
+      mechanismZh: `腰神经根自上位椎弓根下方穿出椎间孔，故 ${upper}–${lower} 常见的「后外侧（旁中央）突出」避开已穿出的 ${exitingRoot}，专压下一节行走根「${traversingRoot}」；仅少见的「极外侧（椎间孔型）突出」压迫本节出口根「${exitingRoot}」。`,
+      mechanismEn: `Because lumbar roots exit beneath the upper pedicle above the disc, posterolateral ${upper}–${lower} herniation compresses the traversing ${traversingRoot} root, whereas far-lateral foraminal herniation compresses the exiting ${exitingRoot} root.`,
+      deficitZh: specificL?.zh || `后外侧突出累及 ${traversingRoot} 神经根（腹股沟/大腿前侧放射痛，屈髋或伸膝肌力减退，股神经牵拉试验可阳性）。`,
+      deficitEn: specificL?.en || `Posterolateral herniation compresses the traversing ${traversingRoot} root (anterior thigh radiation, hip flexion/knee extension weakness).`,
+      redFlagZh: '马尾综合征红旗征：鞍区麻木、急性尿潴留/充溢性尿失禁、肛门括约肌松弛或双侧进行性足下垂 → 需急诊 MRI 与外科减压！',
+      redFlagEn: 'Cauda equina red flags: saddle anesthesia, urinary retention/incontinence, lax anal tone, or bilateral motor deficit → emergent MRI & decompression.',
+      adjacentBoneIds,
+    }
+  }
+
+  if (extra.kind === 'cartilage') {
+    const side = raw.startsWith('right-') ? 'r' : 'l'
+    const numWordMatch = raw.match(/^(?:left|right)-([a-z]+)-costal-cartilage$/)
+    const wordMap = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7 }
+    const n = numWordMatch ? wordMap[numWordMatch[1]] : null
+    const adjacentBoneIds = n
+      ? ['sternum', `rib_${side}${n}`]
+      : [`rib_${side}8`, `rib_${side}9`, `rib_${side}10`]
+    return {
+      titleZh: n === 2 ? 'Louis 角定标与肋软骨炎鉴别' : (n ? '胸肋关节与胸痛鉴别' : '肋弓体表标志与季肋区保护'),
+      titleEn: n === 2 ? 'Angle of Louis & Costochondritis' : (n ? 'Costochondral Pain Differential' : 'Costal Margin Landmark'),
+      mechanismZh: n
+        ? `第 ${n} 肋透明软骨连接真肋骨性端与胸骨${n === 1 ? '柄（不动软骨结合）' : n === 2 ? '柄体交界（胸骨角 T4–T5）' : '体侧缘胸肋关节'}，赋予胸廓呼吸顺应性。`
+        : '第 8–10 假肋软骨借纤维软骨依次连接上位肋软骨构成肋弓（Costal arch），界定胸廓下口与上腹部体表分区。',
+      mechanismEn: n
+        ? `Hyaline costal cartilage ${n} links the bony rib to the sternum${n === 2 ? ' at the sternal angle (T4–T5)' : ''}, providing elastic thoracic compliance.`
+        : 'Costal cartilages 8–10 articulate sequentially with the cartilage above to form the palpable costal margin.',
+      deficitZh: '肋软骨炎 / Tietze 综合征（好发第 2–5 胸肋交界）：局部按压可完全复现胸痛，但急诊仍须先行心电图与肌钙蛋白排除急性冠脉综合征 (ACS)。',
+      deficitEn: 'Costochondritis / Tietze syndrome causes reproducible localized tenderness (2nd–5th junctions); rule out ACS with ECG/troponin first.',
+      redFlagZh: n
+        ? '老年肋软骨渐进钙化变脆，心肺复苏胸外按压易发生胸肋或肋骨-肋软骨交界分离；超声优于平片检出纯软骨骨折。'
+        : '右肋弓下锁骨中线为胆囊底体表投影（Murphy 征触诊点）；左肋弓骨折撕裂须超声/CT 排查脾包膜下血肿。',
+      redFlagEn: n
+        ? 'Age-related calcification predisposes to costochondral separation during CPR; ultrasound detects non-calcified cartilage fractures missed on X-ray.'
+        : 'Right costal margin at MCL marks the gallbladder fundus (Murphy sign); left costal arch trauma warrants splenic evaluation.',
+      adjacentBoneIds,
+    }
+  }
+
+  if (extra.kind === 'sesamoid') {
+    const side = raw.startsWith('right-') ? 'r' : 'l'
+    return {
+      titleZh: '第一跖趾负重滑轮与二分籽骨鉴别',
+      titleEn: '1st MTP Pulley & Bipartite Differential',
+      mechanismZh: '胫侧（内侧）与腓侧（外侧）两枚籽骨包埋于踇短屈肌 (FHB) 双头肌腱内，紧贴第 1 跖骨头跖面，增大跖屈力臂并保护踇长屈肌腱。',
+      mechanismEn: 'Tibial and fibular sesamoids sit within the dual heads of flexor hallucis brevis beneath the 1st metatarsal head, acting as a weight-bearing pulley.',
+      deficitZh: '芭蕾/短跑蹬地易发籽骨炎、应力骨折或「草地趾」（Turf toe，第 1 跖趾跖板过度背伸撕裂致蹬离剧痛与前足失稳）。',
+      deficitEn: 'Repetitive push-off or hyperextension causes sesamoiditis, stress fracture, or "turf toe" (plantar plate sprain/rupture).',
+      redFlagZh: '影像鉴别：约 10%–30% 正常人存在先天性「二分籽骨」（多为内侧胫侧籽骨，边缘圆钝硬化、总体体积偏大），勿误诊为急性横断骨折（边缘锐利无硬化）。',
+      redFlagEn: 'Radiology pearl: congenital bipartite sesamoid (usually medial/tibial, smooth corticated margins) occurs in 10%–30% — distinguish from acute sharp-margined fracture.',
+      adjacentBoneIds: [`mt1_${side}`, `pp_bigtoe_${side}`],
+    }
+  }
+
+  return null
+}
+
+export function formatExtraStudyMarkdown({ extra, ecp, isZh = true }) {
+  if (!extra) return ''
+  const lines = [
+    `## ${isZh ? extra.nameZh : extra.nameEn} (${isZh ? extra.nameEn : extra.nameZh})`,
+  ]
+  if (extra.fma) lines.push(`- **FMA**: ${extra.fma}`)
+  if (ecp) {
+    lines.push(`- **${isZh ? ecp.titleZh : ecp.titleEn}**: ${isZh ? ecp.mechanismZh : ecp.mechanismEn}`)
+    lines.push(`- **${isZh ? '临床表现' : 'Clinical Presentation'}**: ${isZh ? ecp.deficitZh : ecp.deficitEn}`)
+    lines.push(`- **${isZh ? '诊疗警示' : 'Clinical Warning'}**: ${isZh ? ecp.redFlagZh : ecp.redFlagEn}`)
+  } else {
+    lines.push(`- **${isZh ? '概述' : 'Overview'}**: ${isZh ? extra.descriptionZh : extra.descriptionEn}`)
+  }
+  return lines.join('\n')
+}
 
 export function formatBoneStudyMarkdown({ bone, meta, fmaId, cp, note, isZh = true }) {
   if (!bone) return ''

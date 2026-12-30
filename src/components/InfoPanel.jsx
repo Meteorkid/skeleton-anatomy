@@ -8,8 +8,10 @@ import { getNeurovascularLink } from '../data/neurovascularLinks'
 import { getAttachedBoneIdsForMuscle, getMuscleAttachments } from '../data/muscleAttachments'
 import {
   formatBoneStudyMarkdown,
+  formatExtraStudyMarkdown,
   formatMultiStudyMarkdown,
   getBoneClinicalProfile,
+  getExtraClinicalProfile,
   getMultiClinicalProfile,
 } from '../data/clinicalAtlasData'
 import { ANATOMY_SYSTEMS } from '../data/multiSystemCatalog'
@@ -36,6 +38,7 @@ export default function InfoPanel({ locale = 'zh' }) {
   const hideBone = useStore((s) => s.hideBone)
   const hideMultiPart = useStore((s) => s.hideMultiPart)
   const selectMultiPart = useStore((s) => s.selectMultiPart)
+  const focusMultiPart = useStore((s) => s.focusMultiPart)
   const focusBone = useStore((s) => s.focusBone)
   const jumpToMultiMuscle = useStore((s) => s.jumpToMultiMuscle)
   const jumpToSkeletonBone = useStore((s) => s.jumpToSkeletonBone)
@@ -110,6 +113,30 @@ export default function InfoPanel({ locale = 'zh' }) {
         <p className="info-bone-name-en">{isZh ? selectedMultiPart.nameEn : selectedMultiPart.nameZh}</p>
 
         <div className="info-actions">
+          <button
+            type="button"
+            className="info-action-btn"
+            onClick={() => focusMultiPart(selectedMultiPart)}
+            title={isZh ? '飞向并居中观察该解剖结构' : 'Focus camera on structure'}
+          >
+            {isZh ? '定位视角' : 'Focus'}
+          </button>
+          <button
+            type="button"
+            className={`info-action-btn ${viewMode === 'isolate' ? 'active' : ''}`}
+            onClick={() => setViewMode(viewMode === 'isolate' ? 'normal' : 'isolate')}
+            title={isZh ? '360° 单独隔离观察该结构' : 'Isolate selected structure'}
+          >
+            {isZh ? (viewMode === 'isolate' ? '退出隔离' : '隔离结构') : (viewMode === 'isolate' ? 'Unisolate' : 'Isolate')}
+          </button>
+          <button
+            type="button"
+            className={`info-action-btn ${viewMode === 'ghost' ? 'active' : ''}`}
+            onClick={() => setViewMode(viewMode === 'ghost' ? 'normal' : 'ghost')}
+            title={isZh ? '半透明虚化周围其他器官与骨骼' : 'Ghost surrounding structures'}
+          >
+            {isZh ? (viewMode === 'ghost' ? '关闭透视' : '透视周围') : (viewMode === 'ghost' ? 'Solid' : 'Ghost')}
+          </button>
           <button
             type="button"
             className="info-action-btn"
@@ -218,6 +245,8 @@ export default function InfoPanel({ locale = 'zh' }) {
     const kindLabel = isZh
       ? ({ disc: '椎间盘', cartilage: '肋软骨', sesamoid: '籽骨' }[selectedExtra.kind] || '附属结构')
       : ({ disc: 'Intervertebral Disc', cartilage: 'Costal Cartilage', sesamoid: 'Sesamoid' }[selectedExtra.kind] || 'Accessory')
+    const ecp = getExtraClinicalProfile(selectedExtra)
+    const adjBones = (ecp?.adjacentBoneIds || []).map((id) => getBoneById(id)).filter(Boolean)
     return (
       <div id="skeleton-info-panel" className={`info-panel ${infoPanelOpen ? 'open' : ''}`}>
         <div className="info-header">
@@ -229,10 +258,54 @@ export default function InfoPanel({ locale = 'zh' }) {
         {selectedExtra.fma && (
           <p className="info-bone-name-latin">FMA · {selectedExtra.fma}</p>
         )}
+        <div className="info-actions">
+          <button
+            type="button"
+            className="info-action-btn"
+            onClick={() => copyMarkdown(formatExtraStudyMarkdown({ extra: selectedExtra, ecp, isZh }))}
+            title={isZh ? '复制 Markdown 临床摘要' : 'Copy Markdown clinical summary'}
+          >
+            {copiedMsg || (isZh ? '复制摘要' : 'Copy MD')}
+          </button>
+        </div>
         <div className="info-section">
           <h4>{isZh ? '位置与功能' : 'Description'}</h4>
           <p>{isZh ? selectedExtra.descriptionZh : selectedExtra.descriptionEn}</p>
         </div>
+        {ecp && (
+          <div className="info-section info-clinician-card">
+            <h4>{isZh ? `临床诊疗速查 · ${ecp.titleZh}` : `Clinical Reference · ${ecp.titleEn}`}</h4>
+            <div className="clinician-row">
+              <span className="clinician-tag fx">{isZh ? '解剖/机制' : 'Mechanism'}</span>
+              <p>{isZh ? ecp.mechanismZh : ecp.mechanismEn}</p>
+            </div>
+            <div className="clinician-row">
+              <span className="clinician-tag risk">{isZh ? '受累体征' : 'Deficit / Sign'}</span>
+              <p>{isZh ? ecp.deficitZh : ecp.deficitEn}</p>
+            </div>
+            <div className="clinician-row">
+              <span className="clinician-tag exam">{isZh ? '诊疗警示' : 'Clinical Pearl'}</span>
+              <p>{isZh ? ecp.redFlagZh : ecp.redFlagEn}</p>
+            </div>
+          </div>
+        )}
+        {adjBones.length > 0 && (
+          <div className="info-section">
+            <h4>{isZh ? `毗邻骨骼 (${adjBones.length})` : `Adjacent Bones (${adjBones.length})`}</h4>
+            <div className="info-chip-list">
+              {adjBones.map((nb) => (
+                <button
+                  key={nb.id}
+                  type="button"
+                  className="info-link-chip"
+                  onClick={() => focusBone(nb.id)}
+                >
+                  {isZh ? nb.nameZh : nb.nameEn}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
         <div className="info-section">
           <h4>{isZh ? '数据来源' : 'Source'}</h4>
           <p>BodyParts3D 3.0 © DBCLS (CC BY-SA 2.1 JP), via organui/skeleton-3d.</p>

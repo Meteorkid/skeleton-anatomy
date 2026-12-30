@@ -11,6 +11,7 @@ export default function ContextMenu({ locale = 'zh' }) {
   const menu = useStore((s) => s.contextMenu)
   const closeContextMenu = useStore((s) => s.closeContextMenu)
   const focusBone = useStore((s) => s.focusBone)
+  const focusMultiPart = useStore((s) => s.focusMultiPart)
   const setViewMode = useStore((s) => s.setViewMode)
   const hideBone = useStore((s) => s.hideBone)
   const hideMultiPart = useStore((s) => s.hideMultiPart)
@@ -107,8 +108,35 @@ export default function ContextMenu({ locale = 'zh' }) {
         </>
       ) : (
         <>
+          <button type="button" role="menuitem" onClick={run(() => focusMultiPart(menu.id))}>
+            {isZh ? '定位视角' : 'Focus structure'}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={run(() => {
+              focusMultiPart(menu.id)
+              setViewMode('isolate')
+            })}
+          >
+            {isZh ? '隔离结构' : 'Isolate structure'}
+          </button>
+          <button
+            type="button"
+            role="menuitem"
+            onClick={run(() => {
+              focusMultiPart(menu.id)
+              setViewMode('ghost')
+            })}
+          >
+            {isZh ? '透视周围' : 'Ghost others'}
+          </button>
           <button type="button" role="menuitem" onClick={run(() => hideMultiPart(menu.id))}>
             {isZh ? '隐藏剥离' : 'Hide layer'}
+          </button>
+          <div className="ctx-menu-sep" />
+          <button type="button" role="menuitem" onClick={run(() => startQuiz(menu.id))}>
+            {isZh ? '从该结构开始测验' : 'Quiz this structure'}
           </button>
           <button type="button" role="menuitem" onClick={run(() => setMeasureMode('distance'))}>
             {isZh ? '开启空间测距' : 'Measure distance'}

@@ -514,6 +514,140 @@ body {
   transition: width 0.2s ease;
 }
 
+.canvas-loader-bar.is-indeterminate {
+  width: 38%;
+  animation: canvas-loader-slide 1.25s ease-in-out infinite;
+}
+
+@keyframes canvas-loader-slide {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(270%); }
+}
+
+.canvas-loader-detail {
+  margin-top: 7px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.72;
+}
+
+.canvas-loader-hint {
+  margin-top: 8px;
+  font-size: 12px;
+  opacity: 0.65;
+  max-width: 260px;
+  line-height: 1.45;
+}
+
+.canvas-error-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(16, 18, 32, 0.92);
+}
+
+[data-theme="light"] .canvas-error-overlay {
+  background: rgba(242, 237, 230, 0.94);
+}
+
+.canvas-error-card {
+  width: 100%;
+  max-width: 420px;
+  padding: 24px;
+  border-radius: 14px;
+  border: 1px solid var(--border-hover);
+  background: var(--bg-secondary);
+  box-shadow: var(--shadow);
+  text-align: center;
+  color: var(--text-primary);
+}
+
+.canvas-error-icon {
+  font-size: 32px;
+  line-height: 1;
+  margin-bottom: 12px;
+}
+
+.canvas-error-title {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.canvas-error-desc {
+  margin: 0 0 18px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.canvas-error-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.canvas-error-btn {
+  min-height: 36px;
+  padding: 7px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-hover);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.canvas-error-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.canvas-error-btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.canvas-error-btn.primary:hover {
+  opacity: 0.9;
+  color: #fff;
+}
+
+.canvas-error-detail {
+  margin-top: 14px;
+  text-align: left;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.canvas-error-detail summary {
+  cursor: pointer;
+  user-select: none;
+}
+
+.canvas-error-detail code {
+  display: block;
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.25);
+  word-break: break-all;
+  white-space: pre-wrap;
+}
+
+[data-theme="light"] .canvas-error-detail code {
+  background: rgba(0, 0, 0, 0.06);
+}
+
 /* ========== 3D 悬停名称浮标 ========== */
 .hover-tooltip {
   position: absolute;

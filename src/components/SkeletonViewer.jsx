@@ -1,12 +1,13 @@
-import { Suspense, useRef, useCallback, useEffect, useState } from 'react'
+import { Suspense, useRef, useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { Canvas, useThree } from '@react-three/fiber'
-import { OrbitControls, ContactShadows, useGLTF, useProgress } from '@react-three/drei'
+import { OrbitControls, ContactShadows } from '@react-three/drei'
 import * as THREE from 'three'
 import SkeletonModel from './SkeletonModel'
 import MultiSystemModel from './MultiSystemModel'
 import CameraController from './CameraController'
 import ViewportToolbar from './ViewportToolbar'
 import ContextMenu from './ContextMenu'
+import CanvasErrorBoundary from './CanvasErrorBoundary'
 import { MeasureHud, MeasureOverlay } from './MeasureOverlay'
 import useStore from '../store/useStore'
 import { getBoneById } from '../data/boneData'
@@ -14,6 +15,14 @@ import { getBoneMeta } from '../data/boneAnatomyMeta'
 import { OSTEOLOGY_PINS } from '../data/osteologyPins'
 import { DEFAULT_CAMERA } from '../utils/meshBoneMap'
 import { decodeViewState } from '../utils/viewStateUrl'
+import { MODEL_PATHS, clearModelGltf } from '../utils/gltfLoader'
+import {
+  MODEL_DISPLAY_LABELS,
+  formatMegabytes,
+  getModelLoadSnapshot,
+  markModelLoading,
+  subscribeModelLoad,
+} from '../utils/modelLoadState'
 
 function usePrefersReducedMotion() {
   const [reduced, setReduced] = useState(() => {
@@ -30,34 +39,85 @@ function usePrefersReducedMotion() {
   return reduced
 }
 
-// 仅预加载默认 CT 模型（3.25 MiB），其余三套模型按需懒加载
-useGLTF.preload('/models/ct_derived_human_skeleton.glb', false, true)
-
 const DARK_BG = '#161829'
 const LIGHT_BG = '#ebe4dc'
 
-// 渲染在 Canvas 外部同级 DOM 中，避免 Drei <Html> 在 React 19 Suspense 卸载时触发 removeChild 竞态
+// 渲染在 Canvas 外部同级 DOM 中，显示真实 HTTP 字节下载进度，避免 Drei <Html> 在 React 19 Suspense 卸载时触发 removeChild 竞态
 function LoadingOverlay({ locale = 'zh' }) {
   const isZh = locale !== 'en'
   const theme = useStore((s) => s.theme)
-  const { active, progress } = useProgress()
-  if (!active) return null
+  const loadState = useSyncExternalStore(subscribeModelLoad, getModelLoadSnapshot, getModelLoadSnapshot)
+  const [slowHintPath, setSlowHintPath] = useState('')
+
+  useEffect(() => {
+    if (!loadState.active || !loadState.path) return undefined
+    const targetPath = loadState.path
+    const timer = setTimeout(() => setSlowHintPath(targetPath), 6000)
+    return () => clearTimeout(timer)
+  }, [loadState.active, loadState.path])
+
+  if (!loadState.active) return null
+  const slowHint = slowHintPath === loadState.path
+
   const textColor = theme === 'dark' ? '#e8dcc8' : '#2a2520'
   const trackBg = theme === 'dark' ? 'rgba(255,255,255,0.16)' : 'rgba(0,0,0,0.12)'
-  const pct = Math.min(100, Math.round(progress || 0))
+  const labelMeta = MODEL_DISPLAY_LABELS[loadState.modelMode] || MODEL_DISPLAY_LABELS.ct
+  const modelLabel = isZh ? labelMeta.zh : labelMeta.en
+  const pct = Math.min(100, Math.max(0, loadState.percent || 0))
+  const sizeText = loadState.total > 0
+    ? `${formatMegabytes(loadState.loaded)} / ${formatMegabytes(loadState.total)}`
+    : (loadState.loaded > 0 ? formatMegabytes(loadState.loaded) : '')
 
   return (
     <div className="canvas-loader-overlay" role="status" aria-live="polite">
       <div className="canvas-loader" style={{ color: textColor }}>
         <div className="canvas-loader-title">
-          {isZh ? `加载高精度 3D 模型... ${pct}%` : `Loading 3D model... ${pct}%`}
+          {loadState.indeterminate
+            ? (isZh ? `正在加载${modelLabel}…` : `Loading ${modelLabel}…`)
+            : (isZh ? `正在加载${modelLabel}… ${pct}%` : `Loading ${modelLabel}… ${pct}%`)}
         </div>
         <div className="canvas-loader-track" style={{ background: trackBg }}>
-          <div className="canvas-loader-bar" style={{ width: `${Math.max(8, pct)}%` }} />
+          <div
+            className={`canvas-loader-bar ${loadState.indeterminate ? 'is-indeterminate' : ''}`}
+            style={loadState.indeterminate ? undefined : { width: `${Math.max(4, pct)}%` }}
+          />
         </div>
+        {sizeText && <div className="canvas-loader-detail">{sizeText}</div>}
+        {slowHint && (
+          <div className="canvas-loader-hint">
+            {isZh
+              ? '模型体积较大，正在持续下载中，请稍候…'
+              : 'Still downloading the 3D asset, please hold on…'}
+          </div>
+        )}
       </div>
     </div>
   )
+}
+
+// 挂载在 Canvas 内部以便在 Canvas 卸载前立即移除监听，避免 R3F teardown 的 forceContextLoss 误报
+function ContextLossWatcher({ onContextLost, onContextRestored }) {
+  const { gl } = useThree()
+  useEffect(() => {
+    const canvasEl = gl?.domElement
+    if (!canvasEl) return undefined
+    let active = true
+    const onLost = (event) => {
+      event.preventDefault()
+      if (active) onContextLost()
+    }
+    const onRestored = () => {
+      if (active) onContextRestored()
+    }
+    canvasEl.addEventListener('webglcontextlost', onLost, false)
+    canvasEl.addEventListener('webglcontextrestored', onRestored, false)
+    return () => {
+      active = false
+      canvasEl.removeEventListener('webglcontextlost', onLost, false)
+      canvasEl.removeEventListener('webglcontextrestored', onRestored, false)
+    }
+  }, [gl, onContextLost, onContextRestored])
+  return null
 }
 
 // Canvas 内部桥接：暴露当前相机位姿，并在用户点击导出时同帧渲染 PNG
@@ -192,6 +252,7 @@ export default function SkeletonViewer({
   locale = 'zh',
 }) {
   const modelMode = useStore((s) => s.modelMode)
+  const setModelMode = useStore((s) => s.setModelMode)
   const selectBone = useStore((s) => s.selectBone)
   const selectExtra = useStore((s) => s.selectExtra)
   const selectMultiPart = useStore((s) => s.selectMultiPart)
@@ -213,6 +274,37 @@ export default function SkeletonViewer({
   const tooltipRef = useRef()
   const poseGetterRef = useRef(null)
   const hydratedUrlRef = useRef(false)
+  const [canvasKey, setCanvasKey] = useState(0)
+  const [contextLost, setContextLost] = useState(false)
+
+  const activeModelPath = MODEL_PATHS[modelMode] || MODEL_PATHS.ct
+
+  // 切换模型时立刻更新真实进度状态（已缓存模型不会闪烁进度条）
+  useEffect(() => {
+    markModelLoading(activeModelPath, modelMode)
+  }, [activeModelPath, modelMode])
+
+  const handleContextLost = useCallback(() => setContextLost(true), [])
+  const handleContextRestored = useCallback(() => setContextLost(false), [])
+
+  const handleModelError = useCallback(() => {
+    clearModelGltf(activeModelPath)
+    setContextLost(false)
+  }, [activeModelPath])
+
+  const handleModelRetry = useCallback((failedMode) => {
+    const targetPath = MODEL_PATHS[failedMode] || activeModelPath
+    clearModelGltf(targetPath)
+    markModelLoading(targetPath, failedMode || modelMode)
+    setContextLost(false)
+    setCanvasKey((k) => k + 1)
+  }, [activeModelPath, modelMode])
+
+  const handleSwitchLightModel = useCallback(() => {
+    clearModelGltf(activeModelPath)
+    setContextLost(false)
+    setModelMode('bp3d')
+  }, [activeModelPath, setModelMode])
 
   // 挂载时从分享 URL 安全恢复视图快照（只执行一次）
   useEffect(() => {
@@ -305,92 +397,130 @@ export default function SkeletonViewer({
 
   return (
     <div ref={wrapperRef} className={`canvas-wrapper ${className}`.trim()}>
-      <Canvas
-        shadows
-        dpr={[1, 2]}
-        camera={{ position: DEFAULT_CAMERA.position, fov: 46 }}
-        gl={{
-          antialias: true,
-          localClippingEnabled: true,
-          toneMapping: THREE.ACESFilmicToneMapping,
-          toneMappingExposure: theme === 'dark' ? 1.05 : 1.0,
-        }}
-        style={{ background: theme === 'dark' ? DARK_BG : LIGHT_BG }}
-        onPointerMissed={handlePointerMissed}
+      <CanvasErrorBoundary
+        modelMode={modelMode}
+        locale={locale}
+        onError={handleModelError}
+        onRetry={handleModelRetry}
+        onSwitchLightModel={handleSwitchLightModel}
       >
-        <hemisphereLight
-          args={[
-            theme === 'dark' ? '#fff4e0' : '#ffffff',
-            theme === 'dark' ? '#252a45' : '#9c8f80',
-            theme === 'dark' ? 0.55 : 0.72,
-          ]}
-        />
-        <directionalLight
-          position={[5, 9, 6]}
-          intensity={theme === 'dark' ? 1.25 : 1.1}
-          color="#fff4e3"
-          castShadow
-          shadow-mapSize={[1024, 1024]}
-        />
-        <directionalLight position={[-6, 4, -5]} intensity={0.45} color="#c8dcff" />
-        <pointLight position={[0, 8, -6]} intensity={0.35} color="#ffe8cc" />
-
-        <Suspense fallback={null}>
-          {isMultiSystem ? (
-            <MultiSystemModel
-              key={modelMode}
-              sex={modelMode}
-              onHoverPointer={handleHoverPointer}
-              onOpenContextMenu={handleOpenContextMenu}
-            />
-          ) : (
-            <SkeletonModel
-              modelMode={modelMode}
-              onHoverPointer={handleHoverPointer}
-              onBoneSelect={onBoneSelect}
-              onOpenContextMenu={handleOpenContextMenu}
-            />
-          )}
-          <MeasureOverlay />
-          <CameraController controlsRef={controlsRef} />
-          <SceneBridge controlsRef={controlsRef} poseGetterRef={poseGetterRef} />
-          {!inventoryMode && (
-            <ContactShadows
-              position={[0, -1.92, 0]}
-              opacity={theme === 'dark' ? 0.45 : 0.32}
-              scale={12}
-              blur={2.2}
-              far={4.5}
-            />
-          )}
-        </Suspense>
-
-        <OrbitControls
-          ref={controlsRef}
-          enableDamping
-          enablePan
-          enableZoom
-          enableRotate
-          autoRotate={presentMode && presentAutoRotate && !reducedMotion}
-          autoRotateSpeed={1.2}
-          minDistance={1.0}
-          maxDistance={28}
-          target={DEFAULT_CAMERA.target}
-          rotateSpeed={1.1}
-          zoomSpeed={1.15}
-          panSpeed={0.85}
-          dampingFactor={0.08}
-          mouseButtons={{
-            LEFT: THREE.MOUSE.ROTATE,
-            MIDDLE: THREE.MOUSE.DOLLY,
-            RIGHT: THREE.MOUSE.PAN,
+        <Canvas
+          key={canvasKey}
+          shadows
+          dpr={[1, 2]}
+          camera={{ position: DEFAULT_CAMERA.position, fov: 46 }}
+          gl={{
+            antialias: true,
+            localClippingEnabled: true,
+            toneMapping: THREE.ACESFilmicToneMapping,
+            toneMappingExposure: theme === 'dark' ? 1.05 : 1.0,
           }}
-          touches={{
-            ONE: THREE.TOUCH.ROTATE,
-            TWO: THREE.TOUCH.DOLLY_PAN,
-          }}
-        />
-      </Canvas>
+          style={{ background: theme === 'dark' ? DARK_BG : LIGHT_BG }}
+          onPointerMissed={handlePointerMissed}
+        >
+          <ContextLossWatcher
+            onContextLost={handleContextLost}
+            onContextRestored={handleContextRestored}
+          />
+          <hemisphereLight
+            args={[
+              theme === 'dark' ? '#fff4e0' : '#ffffff',
+              theme === 'dark' ? '#252a45' : '#9c8f80',
+              theme === 'dark' ? 0.55 : 0.72,
+            ]}
+          />
+          <directionalLight
+            position={[5, 9, 6]}
+            intensity={theme === 'dark' ? 1.25 : 1.1}
+            color="#fff4e3"
+            castShadow
+            shadow-mapSize={[1024, 1024]}
+          />
+          <directionalLight position={[-6, 4, -5]} intensity={0.45} color="#c8dcff" />
+          <pointLight position={[0, 8, -6]} intensity={0.35} color="#ffe8cc" />
+
+          <Suspense fallback={null}>
+            {isMultiSystem ? (
+              <MultiSystemModel
+                key={modelMode}
+                sex={modelMode}
+                onHoverPointer={handleHoverPointer}
+                onOpenContextMenu={handleOpenContextMenu}
+              />
+            ) : (
+              <SkeletonModel
+                modelMode={modelMode}
+                onHoverPointer={handleHoverPointer}
+                onBoneSelect={onBoneSelect}
+                onOpenContextMenu={handleOpenContextMenu}
+              />
+            )}
+            <MeasureOverlay />
+            <CameraController controlsRef={controlsRef} />
+            <SceneBridge controlsRef={controlsRef} poseGetterRef={poseGetterRef} />
+            {!inventoryMode && (
+              <ContactShadows
+                position={[0, -1.92, 0]}
+                opacity={theme === 'dark' ? 0.45 : 0.32}
+                scale={12}
+                blur={2.2}
+                far={4.5}
+              />
+            )}
+          </Suspense>
+
+          <OrbitControls
+            ref={controlsRef}
+            enableDamping
+            enablePan
+            enableZoom
+            enableRotate
+            autoRotate={presentMode && presentAutoRotate && !reducedMotion}
+            autoRotateSpeed={1.2}
+            minDistance={1.0}
+            maxDistance={28}
+            target={DEFAULT_CAMERA.target}
+            rotateSpeed={1.1}
+            zoomSpeed={1.15}
+            panSpeed={0.85}
+            dampingFactor={0.08}
+            mouseButtons={{
+              LEFT: THREE.MOUSE.ROTATE,
+              MIDDLE: THREE.MOUSE.DOLLY,
+              RIGHT: THREE.MOUSE.PAN,
+            }}
+            touches={{
+              ONE: THREE.TOUCH.ROTATE,
+              TWO: THREE.TOUCH.DOLLY_PAN,
+            }}
+          />
+        </Canvas>
+      </CanvasErrorBoundary>
+
+      {contextLost && (
+        <div className="canvas-error-overlay" role="alert">
+          <div className="canvas-error-card">
+            <div className="canvas-error-icon" aria-hidden="true">↻</div>
+            <h3 className="canvas-error-title">
+              {locale === 'en' ? 'Graphics context paused' : '3D 渲染上下文已暂停'}
+            </h3>
+            <p className="canvas-error-desc">
+              {locale === 'en'
+                ? 'Your browser reclaimed WebGL resources. Click below to restore the view.'
+                : '浏览器临时回收了 WebGL 资源，点击下方按钮即可恢复 3D 视图。'}
+            </p>
+            <div className="canvas-error-actions">
+              <button
+                type="button"
+                className="canvas-error-btn primary"
+                onClick={() => handleModelRetry(modelMode)}
+              >
+                {locale === 'en' ? 'Restore 3D view' : '恢复 3D 视图'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div
         ref={tooltipRef}

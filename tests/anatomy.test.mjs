@@ -34,6 +34,20 @@ import { NEUROVASCULAR_LINKS, getNeurovascularLink } from '../src/data/neurovasc
 import { getAttachedBoneIdsForMuscle, getMuscleAttachments } from '../src/data/muscleAttachments.js'
 import { splitGeometryByYGap } from '../src/utils/splitMergedMeshes.js'
 import {
+  AUTO_RETRY_MAX,
+  clearModelLoad,
+  computeDownloadProgress,
+  finishModelLoad,
+  formatMegabytes,
+  getModelLoadSnapshot,
+  getRetryDelayMs,
+  inferModelModeFromPath,
+  isModelLoaded,
+  isRetriableModelError,
+  markModelLoading,
+  updateModelLoadProgress,
+} from '../src/utils/modelLoadState.js'
+import {
   BP3D_EXTRA_FMA,
   BP3D_FMA_BY_BONE_ID,
   getBp3dExtraInfo,
@@ -819,4 +833,57 @@ test('P10: 椎间盘突出神经根法则、多系统三模式临床测验与错
   assert.equal(useStore.getState().selectedMultiPart, null)
   assert.equal(useStore.getState().viewMode, 'normal')
   st.setModelMode('ct')
+})
+
+test('P11: 3D 模型字节进度、指数退避重试与过期进度隔离正确', () => {
+  clearModelLoad()
+  assert.equal(AUTO_RETRY_MAX, 2)
+  assert.equal(inferModelModeFromPath('/apps/skeleton-anatomy/models/bp3d_skeleton_242.glb'), 'bp3d')
+  assert.equal(inferModelModeFromPath('/models/anatomy-female.glb'), 'female')
+  assert.equal(inferModelModeFromPath('/models/anatomy-male.glb'), 'male')
+  assert.equal(inferModelModeFromPath('/models/ct_derived_human_skeleton.glb'), 'ct')
+
+  assert.equal(formatMegabytes(0), '0.0 MB')
+  assert.equal(formatMegabytes(1697420), '1.6 MB')
+
+  // 无 Content-Length 时回退到预设总字节，无预设时进入 indeterminate
+  assert.deepEqual(computeDownloadProgress(1701986, 0, 3403972), {
+    loaded: 1701986,
+    total: 3403972,
+    percent: 50,
+    indeterminate: false,
+  })
+  assert.deepEqual(computeDownloadProgress(1024, 0, 0), {
+    loaded: 1024,
+    total: 0,
+    percent: 0,
+    indeterminate: true,
+  })
+
+  assert.equal(getRetryDelayMs(0), 1500)
+  assert.equal(getRetryDelayMs(1), 3000)
+  assert.equal(isRetriableModelError(new Error('Could not load ct.glb: Failed to fetch')), true)
+  assert.equal(isRetriableModelError(new Error('Error creating WebGL context.')), false)
+
+  // 状态机隔离：切到男多系统后忽略旧 CT 的进度回写
+  markModelLoading('/models/ct_derived_human_skeleton.glb', 'ct')
+  assert.equal(getModelLoadSnapshot().active, true)
+  assert.equal(getModelLoadSnapshot().modelMode, 'ct')
+  markModelLoading('/models/anatomy-male.glb', 'male')
+  updateModelLoadProgress('/models/ct_derived_human_skeleton.glb', 'ct', 999999, 3403972)
+  assert.equal(getModelLoadSnapshot().modelMode, 'male')
+  assert.equal(getModelLoadSnapshot().loaded, 0)
+
+  updateModelLoadProgress('/models/anatomy-male.glb', 'male', 3807038, 7614076)
+  assert.equal(getModelLoadSnapshot().percent, 50)
+  finishModelLoad('/models/anatomy-male.glb')
+  assert.equal(getModelLoadSnapshot().active, false)
+  assert.equal(isModelLoaded('/models/anatomy-male.glb'), true)
+
+  // 已缓存模型再次切换不应重新弹出进度条
+  markModelLoading('/models/anatomy-male.glb', 'male')
+  assert.equal(getModelLoadSnapshot().active, false)
+  clearModelLoad('/models/anatomy-male.glb')
+  assert.equal(isModelLoaded('/models/anatomy-male.glb'), false)
+  clearModelLoad()
 })

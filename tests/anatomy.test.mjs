@@ -9,6 +9,7 @@ import {
   RELATION_QUIZ_BONE_IDS,
   buildAnatomyTree,
   getArticulatingBoneIds,
+  getBoneMeta,
   matchesBoneQuery,
 } from '../src/data/boneAnatomyMeta.js'
 import {
@@ -85,6 +86,13 @@ import {
   setBatchPartState,
   shouldUseGpuBatching,
 } from '../src/utils/gpuStateBatcher.js'
+import {
+  DEFAULT_EXAM_COUNT,
+  buildMockExam,
+  formatExamClock,
+  formatExamReportMarkdown,
+  summarizeExam,
+} from '../src/utils/examEngine.js'
 
 test('boneData 与 bonePositions 保持 206 块骨骼 1:1 一致', () => {
   const pos = getBonePositions()
@@ -769,10 +777,10 @@ test('P10: 椎间盘突出神经根法则、多系统三模式临床测验与错
   const mdDisc = formatExtraStudyMarkdown({ extra: getBp3dExtraInfo('intervertebral-disc-l5-s1'), ecp: getExtraClinicalProfile(getBp3dExtraInfo('intervertebral-disc-l5-s1')), isZh: true })
   assert.ok(mdDisc.includes('S1') && mdDisc.includes('FMA'))
 
-  // 2. 6 大床旁临床速查表（含穿刺急救 procedures 与骨科手术入路 approaches）
-  assert.equal(CLINICAL_GUIDE_SECTIONS.length, 6)
+  // 2. 8 大床旁临床速查表（含穿刺急救 procedures、手术入路 approaches、脑神经 cranial_nerves 与骨折分型 fractures）
+  assert.equal(CLINICAL_GUIDE_SECTIONS.length, 8)
   const secIds = new Set(CLINICAL_GUIDE_SECTIONS.map((s) => s.id))
-  assert.ok(secIds.has('procedures') && secIds.has('approaches'))
+  assert.ok(secIds.has('procedures') && secIds.has('approaches') && secIds.has('cranial_nerves') && secIds.has('fractures'))
 
   // 3. 多系统临床病例题库（>= 25 题，双语齐备、外键合法、无直接剧透答案中文名）
   assert.ok(MULTI_CLINICAL_QUIZ_KEYS.length >= 25)
@@ -886,4 +894,81 @@ test('P11: 3D 模型字节进度、指数退避重试与过期进度隔离正确
   clearModelLoad('/models/anatomy-male.glb')
   assert.equal(isModelLoaded('/models/anatomy-male.glb'), false)
   clearModelLoad()
+})
+
+test('P12: 8栏床旁速查(脑神经I–XII/骨折分型)、59题无剧透骨骼题库与限时模拟考核引擎正确', () => {
+  const boneById = new Map(bones.map((b) => [b.id, b]))
+  const getBoneById = (id) => boneById.get(id) || null
+
+  // 1. 脑神经 I–XII 与 8 大骨折分型外键及双语完整度校验
+  const cn = CLINICAL_GUIDE_SECTIONS.find((s) => s.id === 'cranial_nerves')
+  const fx = CLINICAL_GUIDE_SECTIONS.find((s) => s.id === 'fractures')
+  assert.equal(cn?.rows.length, 12)
+  assert.equal(fx?.rows.length, 8)
+  for (const sec of [cn, fx]) {
+    for (const r of sec.rows) {
+      assert.ok(r.nameZh && r.nameEn && r.siteZh && r.siteEn && r.deficitZh && r.deficitEn, `字段缺失: ${r.key}`)
+      if (r.jump.kind === 'bone') assert.ok(boneById.has(r.jump.id), `无效骨骼外键: ${r.jump.id}`)
+      else assert.ok(MULTI_SYSTEM_KEYS.has(r.jump.id), `无效多系统外键: ${r.jump.id}`)
+    }
+  }
+
+  // 2. 扩充后的高频核心骨骼临床覆盖与防剧透校验
+  const coveredClinical = bones.filter((b) => Boolean(BONE_META_MAP[b.id]?.clinicalNote)).length
+  assert.ok(coveredClinical >= 90, `期望 >=90 块骨有临床笔记，实际 ${coveredClinical}`)
+  assert.ok(CLINICAL_QUIZ_BONE_IDS.length >= 55, `期望 >=55 题，实际 ${CLINICAL_QUIZ_BONE_IDS.length}`)
+  for (const id of CLINICAL_QUIZ_BONE_IDS) {
+    const bone = boneById.get(id)
+    const meta = getBoneMeta(id)
+    const noSideName = bone.nameZh.replace(/^[左右]/, '')
+    assert.ok(meta.clinicalQuestion.length > 15 && meta.clinicalQuestionEn.length > 25, `题干过短: ${id}`)
+    assert.ok(!meta.clinicalQuestion.includes(bone.nameZh), `中文题干剧透全名 (${bone.nameZh}): ${id}`)
+    // 非编号骨骼（如"颧骨"、"头状骨"）不得包含去左右后的简称；编号椎骨/掌骨允许出现类别词（如"哪一节腰椎"）
+    if (!/^第/.test(noSideName) && noSideName.length >= 2) {
+      assert.ok(!meta.clinicalQuestion.includes(noSideName), `中文题干剧透简称 (${noSideName}): ${id}`)
+    }
+  }
+
+  // 3. 限时模拟考核引擎（确定性随机源、4选1不重复、成绩统计与 Markdown 复盘导出）
+  let seed = 42
+  const rng = () => {
+    seed = (seed * 1664525 + 1013904223) >>> 0
+    return seed / 0x100000000
+  }
+  const examItems = buildMockExam({
+    clinicalIds: CLINICAL_QUIZ_BONE_IDS,
+    relationIds: RELATION_QUIZ_BONE_IDS,
+    allBoneIds: bones.map((b) => b.id),
+    getBoneById,
+    getBoneMeta,
+    count: DEFAULT_EXAM_COUNT,
+    rng,
+  })
+  assert.equal(examItems.length, DEFAULT_EXAM_COUNT)
+  for (const item of examItems) {
+    assert.equal(item.options.length, 4)
+    assert.equal(new Set(item.options).size, 4)
+    assert.ok(item.options.includes(item.answerId))
+  }
+  assert.equal(formatExamClock(300), '05:00')
+  assert.equal(formatExamClock(59), '00:59')
+  assert.equal(formatExamClock(-5), '00:00')
+
+  const mockAnswers = {}
+  examItems.forEach((it, idx) => {
+    mockAnswers[it.id] = idx < 6 ? it.answerId : it.options.find((o) => o !== it.answerId)
+  })
+  const summary = summarizeExam(examItems, mockAnswers)
+  assert.equal(summary.correct, 6)
+  assert.equal(summary.missed.length, 4)
+  assert.equal(summary.pct, 60)
+  const reportMd = formatExamReportMarkdown({
+    items: examItems,
+    answers: mockAnswers,
+    elapsedSeconds: 125,
+    getBoneById,
+    getBoneMeta,
+    isZh: true,
+  })
+  assert.ok(reportMd.includes('6 / 10') && reportMd.includes('02:05') && reportMd.includes('错题与薄弱点解析'))
 })

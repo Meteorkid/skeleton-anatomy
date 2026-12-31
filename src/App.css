@@ -2706,7 +2706,7 @@ body {
 
 .clinical-modal-tabs {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 5px;
   padding: 10px 16px 6px;
 }
@@ -2727,7 +2727,7 @@ body {
 
 @media (max-width: 640px) {
   .clinical-modal-tabs {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
@@ -2755,6 +2755,234 @@ body {
   background: var(--surface-hover);
   color: var(--text-primary);
   font-size: 12.5px;
+}
+
+.clinical-search-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.clinical-search-clear {
+  border: none;
+  background: transparent;
+  color: #38bdf8;
+  font-size: 11.5px;
+  cursor: pointer;
+  padding: 0;
+}
+
+[data-theme="light"] .clinical-search-clear {
+  color: #0369a1;
+}
+
+.clinical-section-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #38bdf8;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: rgba(56, 189, 248, 0.12);
+}
+
+[data-theme="light"] .clinical-section-badge {
+  color: #0369a1;
+  border-color: rgba(2, 132, 199, 0.35);
+  background: rgba(2, 132, 199, 0.08);
+}
+
+/* 限时模拟考核 / OSPE 面板 */
+.quiz-close.active {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.mock-exam-wrap {
+  padding: 12px 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.mock-exam-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.mock-exam-timer {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: #38bdf8;
+}
+
+.mock-exam-timer.urgent {
+  color: #f87171;
+}
+
+[data-theme="light"] .mock-exam-timer {
+  color: #0369a1;
+}
+
+[data-theme="light"] .mock-exam-timer.urgent {
+  color: #dc2626;
+}
+
+.mock-exam-type-tag {
+  display: inline-block;
+  margin-bottom: 6px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--accent);
+  border: 1px solid rgba(232, 168, 76, 0.35);
+  background: rgba(232, 168, 76, 0.12);
+}
+
+.quiz-option-btn.selected-exam,
+.quiz-option-btn.selected-exam:hover:not(:disabled) {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.16);
+  color: var(--text-primary);
+}
+
+[data-theme="light"] .quiz-option-btn.selected-exam,
+[data-theme="light"] .quiz-option-btn.selected-exam:hover:not(:disabled) {
+  border-color: #0284c7;
+  background: rgba(2, 132, 199, 0.1);
+}
+
+.mock-exam-primary-btn {
+  padding: 7px 12px;
+  border-radius: 7px;
+  border: 1px solid rgba(232, 168, 76, 0.55);
+  background: var(--accent);
+  color: #161829;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: filter 0.15s;
+}
+
+.mock-exam-primary-btn:hover {
+  filter: brightness(1.06);
+}
+
+[data-theme="light"] .mock-exam-primary-btn {
+  color: #fffdfb;
+  border-color: #c26a26;
+  background: #c26a26;
+}
+
+.mock-exam-nav,
+.mock-exam-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mock-exam-nav > button,
+.mock-exam-actions > button {
+  flex: 1;
+}
+
+.mock-exam-submit-row {
+  display: flex;
+  justify-content: center;
+}
+
+.mock-exam-score-card {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-hover);
+  padding: 14px;
+  text-align: center;
+}
+
+.mock-exam-big-score {
+  font-size: 32px;
+  font-weight: 700;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.mock-exam-big-score span {
+  font-size: 16px;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.mock-exam-meta,
+.mock-exam-breakdown {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.mock-exam-missed-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mock-exam-missed-item {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-hover);
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mock-exam-missed-q {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-primary);
+}
+
+.mock-exam-missed-a {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  font-size: 11px;
+}
+
+.mock-exam-missed-a .wrong-tag {
+  color: #f87171;
+}
+
+.mock-exam-missed-a .right-tag {
+  color: #34d399;
+}
+
+[data-theme="light"] .mock-exam-missed-a .wrong-tag {
+  color: #dc2626;
+}
+
+[data-theme="light"] .mock-exam-missed-a .right-tag {
+  color: #059669;
+}
+
+.mock-exam-note {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--text-secondary);
 }
 
 .clinical-modal-body {

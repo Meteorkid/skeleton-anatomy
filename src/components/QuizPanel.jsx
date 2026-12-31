@@ -11,6 +11,7 @@ import {
   getMultiClinicalQuestion,
 } from '../data/clinicalAtlasData'
 import { getCategoryMastery, getDueBoneIds } from '../utils/srsEngine'
+import MockExamPanel from './MockExamPanel'
 
 const QUIZ_MODES = [
   { id: 'identify', labelZh: '识名', labelEn: 'Name' },
@@ -570,6 +571,7 @@ export default function QuizPanel({ locale = 'zh' }) {
   const importStudyProgress = useStore((s) => s.importStudyProgress)
 
   const [showMastery, setShowMastery] = useState(false)
+  const [examMode, setExamMode] = useState(false)
   const [ioMsg, setIoMsg] = useState('')
   const dueIds = useMemo(() => getDueBoneIds(quizSrsMap), [quizSrsMap])
   const mastery = useMemo(() => getCategoryMastery(quizSrsMap, bones, boneCategories), [quizSrsMap])
@@ -638,6 +640,14 @@ export default function QuizPanel({ locale = 'zh' }) {
             <span className="quiz-streak" title={isZh ? '连对次数' : 'Streak'}>🔥{quizStreak}</span>
           )}
         </div>
+        <button
+          type="button"
+          className={`quiz-close ${examMode ? 'active' : ''}`}
+          onClick={() => setExamMode((v) => !v)}
+          title={isZh ? '限时 10 题模拟考核' : 'Timed 10-question mock exam'}
+        >
+          {isZh ? '考' : '⏱'}
+        </button>
         <button type="button" className="quiz-close" onClick={() => setShowMastery((v) => !v)} title={isZh ? '各分类掌握度' : 'Mastery stats'}>📊</button>
         <button type="button" className="quiz-close" onClick={resetQuizScore} title={isZh ? '重置分数' : 'Reset score'}>↺</button>
         <button type="button" className="quiz-close" onClick={stopQuiz} title={isZh ? '退出测验' : 'Exit quiz'}>✕</button>
@@ -671,8 +681,18 @@ export default function QuizPanel({ locale = 'zh' }) {
         </div>
       )}
 
-      {/* 四模式切换 + 出题范围 */}
-      <div className="quiz-controls">
+      {examMode ? (
+        <MockExamPanel
+          locale={locale}
+          onExit={() => {
+            setExamMode(false)
+            nextQuizBone()
+          }}
+        />
+      ) : (
+        <>
+          {/* 五模式切换 + 出题范围 */}
+          <div className="quiz-controls">
         <div className="quiz-mode-tabs">
           {QUIZ_MODES.map((m) => (
             <button
@@ -758,6 +778,8 @@ export default function QuizPanel({ locale = 'zh' }) {
           gradeQuizCard={gradeQuizCard}
           nextQuizBone={nextQuizBone}
         />
+      )}
+        </>
       )}
     </div>
   )

@@ -33,14 +33,27 @@ export default function ClinicalGuideDrawer({ open, onClose, locale = 'zh' }) {
     [activeTab]
   )
 
+  const q = filter.toLowerCase().trim()
+
   const rows = useMemo(() => {
-    const q = filter.toLowerCase().trim()
-    if (!q) return section.rows
-    return section.rows.filter((r) =>
+    const matchRow = (r) =>
       [r.nameZh, r.nameEn, r.siteZh, r.siteEn, r.deficitZh, r.deficitEn]
         .some((s) => s.toLowerCase().includes(q))
-    )
-  }, [section, filter])
+
+    if (!q) {
+      return section.rows.map((r) => ({ ...r, sectionTitle: isZh ? section.titleZh : section.titleEn }))
+    }
+    // 输入筛选词时自动跨全部 8 个标签检索，避免停在错误标签误以为无结果
+    const allHits = []
+    for (const sec of CLINICAL_GUIDE_SECTIONS) {
+      for (const r of sec.rows) {
+        if (matchRow(r)) {
+          allHits.push({ ...r, sectionId: sec.id, sectionTitle: isZh ? sec.titleZh : sec.titleEn })
+        }
+      }
+    }
+    return allHits
+  }, [section, q, isZh])
 
   if (!open) return null
 
@@ -82,8 +95,8 @@ export default function ClinicalGuideDrawer({ open, onClose, locale = 'zh' }) {
             <h3>{isZh ? '临床床旁速查表' : 'Clinical Bedside Reference'}</h3>
             <p className="clinical-modal-sub">
               {isZh
-                ? '神经损伤 · 肌节反射 · 颅底孔裂 · 脊柱标志 · 穿刺急救 · 手术入路（点击一键定位 3D）'
-                : 'Nerves · Myotomes · Foramina · Levels · Procedures · Surgical Approaches (click to locate in 3D)'}
+                ? '神经损伤 · 肌节反射 · 颅底孔裂 · 脊柱标志 · 穿刺急救 · 手术入路 · 脑神经 I–XII · 骨折分型（点击一键定位 3D）'
+                : 'Nerves · Myotomes · Foramina · Levels · Procedures · Approaches · CN I–XII · Fx Grades (click to locate in 3D)'}
             </p>
           </div>
           <button
@@ -117,8 +130,16 @@ export default function ClinicalGuideDrawer({ open, onClose, locale = 'zh' }) {
             type="text"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            placeholder={isZh ? '筛选神经 / 孔裂 / 体征（如：垂腕、L5、MMA、T4）...' : 'Filter nerve, foramen, sign (e.g. wrist drop, L5, MMA)...'}
+            placeholder={isZh ? '跨全部 8 栏全局筛选（如：垂腕、CN III、Garden、L5、MMA、T4）...' : 'Search all 8 tabs (e.g. wrist drop, CN III, Garden, L5, MMA)...'}
           />
+          {q && (
+            <div className="clinical-search-meta">
+              <span>{isZh ? `全部标签共匹配 ${rows.length} 条` : `${rows.length} matches across all 8 tabs`}</span>
+              <button type="button" className="clinical-search-clear" onClick={() => setFilter('')}>
+                {isZh ? '清除' : 'Clear'}
+              </button>
+            </div>
+          )}
         </div>
 
         <div className="clinical-modal-body">
@@ -126,9 +147,10 @@ export default function ClinicalGuideDrawer({ open, onClose, locale = 'zh' }) {
             <div className="clinical-empty">{isZh ? '未找到匹配条目' : 'No matching entries'}</div>
           ) : (
             rows.map((r) => (
-              <div key={r.key} className="clinical-guide-row">
+              <div key={`${r.sectionId || section.id}_${r.key}`} className="clinical-guide-row">
                 <div className="clinical-guide-main">
                   <div className="clinical-guide-title">
+                    {q && <span className="clinical-section-badge">{r.sectionTitle}</span>}
                     <strong>{isZh ? r.nameZh : r.nameEn}</strong>
                     <span className="clinical-guide-site">{isZh ? r.siteZh : r.siteEn}</span>
                   </div>

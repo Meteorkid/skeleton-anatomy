@@ -506,6 +506,40 @@ export const CLINICAL_GUIDE_SECTIONS = [
       { key: 'app_ankle_lat', nameZh: '外踝直接外侧 / 后外侧入路', nameEn: 'Lateral / Posterolateral Ankle', siteZh: '腓骨短肌(腓浅) ↔ 踇长屈肌(胫神经)', siteEn: 'Peroneals (sup. fibular) ↔ FHL (tibial)', deficitZh: '直接外侧近端前方慎防损伤穿出深筋膜的腓浅神经；后外侧入路皮下必须游离保护「腓肠神经」与小隐静脉', deficitEn: 'Protect superficial fibular nerve anteriorly and sural nerve / small saphenous vein posterolaterally', jump: { kind: 'bone', id: 'fibula_l' } },
     ],
   },
+  {
+    id: 'cranial_nerves',
+    titleZh: '脑神经 I–XII',
+    titleEn: 'CN I–XII',
+    rows: [
+      { key: 'cn1', nameZh: 'CN I 嗅神经', nameEn: 'CN I Olfactory', siteZh: '纯感觉 · 筛骨筛孔', siteEn: 'Sensory · Cribriform plate', deficitZh: '嗅觉传导（唯一不经丘脑）；前颅窝骨折致嗅觉丧失伴脑脊液鼻漏', deficitEn: 'Smell (bypasses thalamus); anterior fossa fx → anosmia & CSF rhinorrhea', jump: { kind: 'bone', id: 'ethmoid', modelMode: 'bp3d' } },
+      { key: 'cn2', nameZh: 'CN II 视神经', nameEn: 'CN II Optic', siteZh: '纯感觉 · 视神经管', siteEn: 'Sensory · Optic canal', deficitZh: '视觉输入与对光反射传入；视交叉受压致双颞侧偏盲，损伤见 RAPD 阳性', deficitEn: 'Vision & PLR afferent; chiasmal lesion → bitemporal hemianopia, RAPD+', jump: { kind: 'bone', id: 'sphenoid', modelMode: 'bp3d' } },
+      { key: 'cn3', nameZh: 'CN III 动眼神经', nameEn: 'CN III Oculomotor', siteZh: '运动+副交感 · 眶上裂', siteEn: 'Motor+PS · Sup. orbital fissure', deficitZh: '上睑下垂、眼球外下斜视、瞳孔散大对光消失（警惕后交通动脉瘤压迫）', deficitEn: 'Ptosis, down-and-out gaze, mydriasis (rule out PComm aneurysm)', jump: { kind: 'bone', id: 'sphenoid', modelMode: 'bp3d' } },
+      { key: 'cn4', nameZh: 'CN IV 滑车神经', nameEn: 'CN IV Trochlear', siteZh: '纯运动 · 眶上裂', siteEn: 'Motor · Sup. orbital fissure', deficitZh: '唯一自脑干背侧出脑；支配上斜肌，损伤致下楼复视、头向健侧倾斜代偿', deficitEn: 'Only dorsal exit; SO palsy → diplopia descending stairs, head tilt away', jump: { kind: 'bone', id: 'sphenoid', modelMode: 'bp3d' } },
+      { key: 'cn5', nameZh: 'CN V 三叉神经 (V₁/V₂/V₃)', nameEn: 'CN V Trigeminal', siteZh: '混合 · 眶上裂/圆孔/卵圆孔', siteEn: 'Mixed · SOF / Rotundum / Ovale', deficitZh: '面部感觉与咀嚼肌运动（角膜反射传入 V₁）；损伤致下颌偏向患侧', deficitEn: 'Facial sensation & mastication (corneal afferent V₁); jaw deviates toward lesion', jump: { kind: 'bone', id: 'mandible', modelMode: 'bp3d' } },
+      { key: 'cn6', nameZh: 'CN VI 外展神经', nameEn: 'CN VI Abducens', siteZh: '纯运动 · 眶上裂', siteEn: 'Motor · Sup. orbital fissure', deficitZh: '支配外直肌；颅内行程长，颅高压/海绵窦病变最早出现内斜视、水平复视', deficitEn: 'LR palsy → esotropia & horizontal diplopia; earliest sign in raised ICP/cavernous sinus', jump: { kind: 'bone', id: 'sphenoid', modelMode: 'bp3d' } },
+      { key: 'cn7', nameZh: 'CN VII 面神经', nameEn: 'CN VII Facial', siteZh: '混合+副交感 · 内耳门/茎乳孔', siteEn: 'Mixed+PS · IAM / Stylomastoid', deficitZh: '表情肌、舌前 2/3 味觉、镫骨肌（听觉过敏）；核下性累及额纹，核上性保留额纹', deficitEn: 'Facial expression, ant. 2/3 taste, hyperacusis; LMN affects forehead, UMN spares it', jump: { kind: 'bone', id: 'temporal_l', modelMode: 'bp3d' } },
+      { key: 'cn8', nameZh: 'CN VIII 前庭蜗神经', nameEn: 'CN VIII Vestibulocochlear', siteZh: '纯感觉 · 内耳门', siteEn: 'Sensory · Internal acoustic meatus', deficitZh: '听觉与平衡；桥小脑角听神经瘤常伴单侧感音神经性聋、耳鸣与眩晕', deficitEn: 'Hearing & balance; CPA schwannoma → unilateral SNHL, tinnitus, vertigo', jump: { kind: 'bone', id: 'temporal_l', modelMode: 'bp3d' } },
+      { key: 'cn9', nameZh: 'CN IX 舌咽神经', nameEn: 'CN IX Glossopharyngeal', siteZh: '混合+副交感 · 颈静脉孔', siteEn: 'Mixed+PS · Jugular foramen', deficitZh: '舌后 1/3 味/感觉、咽反射传入、腮腺分泌；损伤致咽反射减弱', deficitEn: 'Post. 1/3 taste/sensation, gag afferent, parotid secretion', jump: { kind: 'bone', id: 'occipital', modelMode: 'bp3d' } },
+      { key: 'cn10', nameZh: 'CN X 迷走神经', nameEn: 'CN X Vagus', siteZh: '混合+副交感 · 颈静脉孔', siteEn: 'Mixed+PS · Jugular foramen', deficitZh: '软腭/咽喉运动（咽反射传出）及胸腹内脏副交感；损伤致悬雍垂偏向健侧、声嘶', deficitEn: 'Palate/larynx (gag efferent) & autonomic; uvula deviates away, hoarseness', jump: { kind: 'multi', id: 'larynx' } },
+      { key: 'cn11', nameZh: 'CN XI 副神经', nameEn: 'CN XI Accessory', siteZh: '纯运动 · 颈静脉孔（脊髓根经枕骨大孔入）', siteEn: 'Motor · Jugular foramen', deficitZh: '支配胸锁乳突肌（转头向对侧）与斜方肌（耸肩）；颈后三角活检易损伤', deficitEn: 'SCM (turns head contralateral) & trapezius (shrug); at risk in post. triangle biopsy', jump: { kind: 'bone', id: 'occipital', modelMode: 'bp3d' } },
+      { key: 'cn12', nameZh: 'CN XII 舌下神经', nameEn: 'CN XII Hypoglossal', siteZh: '纯运动 · 舌下神经管', siteEn: 'Motor · Hypoglossal canal', deficitZh: '支配舌内/外肌；核下性损伤伸舌偏向患侧，伴同侧舌肌萎缩与纤颤', deficitEn: 'Tongue motor; LMN lesion causes tongue deviation toward affected side with atrophy', jump: { kind: 'bone', id: 'occipital', modelMode: 'bp3d' } },
+    ],
+  },
+  {
+    id: 'fractures',
+    titleZh: '骨折分型',
+    titleEn: 'Fx Grades',
+    rows: [
+      { key: 'fx_garden', nameZh: '股骨颈 Garden 分型 (I–IV)', nameEn: 'Garden Femoral Neck (I–IV)', siteZh: '股骨头血供评估 · 旋股内侧动脉', siteEn: 'AVN risk · MFCA supply', deficitZh: 'I 不完全外翻嵌插；II 完全无移位；III 完全部分移位；IV 完全全移位（高龄 III/IV 多行关节置换）', deficitEn: 'I incomplete/valgus impacted; II complete nondisplaced; III partial; IV complete displacement', jump: { kind: 'bone', id: 'femur_l' } },
+      { key: 'fx_schatzker', nameZh: '胫骨平台 Schatzker 分型 (I–VI)', nameEn: 'Schatzker Tibial Plateau (I–VI)', siteZh: '膝关节面塌陷与软组织损伤', siteEn: 'Articular step-off & ligaments', deficitZh: 'I 外侧劈裂；II 外侧劈裂塌陷；III 纯外侧塌陷；IV 内侧髁；V 双髁；VI 干骺端分离（警惕骨筋膜室综合征）', deficitEn: 'I lat. split; II split-depress; III pure depress; IV medial; V bicondylar; VI shaft dissociation', jump: { kind: 'bone', id: 'tibia_l' } },
+      { key: 'fx_weber', nameZh: '踝关节 Danis-Weber (A/B/C)', nameEn: 'Danis-Weber Ankle (A/B/C)', siteZh: '以「下胫腓联合」平面为基准', siteEn: 'Relative to syndesmosis', deficitZh: 'A 联合下方（多保守）；B 经联合水平；C 联合上方（包括 Maisonneuve 高位腓骨颈骨折，常需固定联合）', deficitEn: 'A infrasyndesmotic; B transsyndesmotic; C suprasyndesmotic (incl. Maisonneuve)', jump: { kind: 'bone', id: 'fibula_l' } },
+      { key: 'fx_neer', nameZh: '肱骨近端 Neer 分型 (1–4 部分)', nameEn: 'Neer Proximal Humerus (1–4 Part)', siteZh: '四部分：头 / 大小结节 / 干', siteEn: 'Head / GT / LT / Shaft', deficitZh: '移位阈值：成角 > 45° 或分离 > 1 cm 才计为独立部分（小结节/大结节/解剖颈/外科颈），警惕腋神经损伤', deficitEn: 'Displacement = >45° angulation or >1 cm separation; screen axillary nerve function', jump: { kind: 'bone', id: 'humerus_l' } },
+      { key: 'fx_denis', nameZh: '胸腰椎 Denis 三柱理论', nameEn: 'Denis Three-Column Spine', siteZh: '前柱 / 中柱 / 后柱稳定性', siteEn: 'Anterior / Middle / Posterior', deficitZh: '前柱=前纵韧带+椎体前2/3；中柱=椎体后1/3+后纵韧带；后柱=弓板韧带复合体。累及 ≥2 柱或中柱多不稳定', deficitEn: 'Middle column = post. 1/3 body & PLL; ≥2 columns (or middle column) → unstable', jump: { kind: 'bone', id: 'l4' } },
+      { key: 'fx_gustilo', nameZh: '开放骨折 Gustilo-Anderson', nameEn: 'Gustilo-Anderson Open Fx', siteZh: '清创与抗生素升级指征', siteEn: 'Soft tissue & vascular injury', deficitZh: 'I <1 cm 低能量；II 1–10 cm 无广泛剥脱；IIIa >10 cm 可覆盖；IIIb 广泛骨膜剥脱需皮瓣；IIIc 伴须修复主干动脉伤', deficitEn: 'I <1 cm; II 1–10 cm; IIIa >10 cm coverable; IIIb flap needed; IIIc arterial repair required', jump: { kind: 'bone', id: 'tibia_l' } },
+      { key: 'fx_salter', nameZh: '儿童骨骺 Salter-Harris (I–V)', nameEn: 'Salter-Harris Physis (I–V)', siteZh: 'SALTR 口诀 · 生长板预后', siteEn: 'Mnemonic: S-A-L-T-R', deficitZh: 'I 滑脱(Straight)；II 累及干骺端(Above，最常见)；III 累及骨骺关节面(Lower)；IV 贯通(Through)；V 压缩(ERasure，预后最差)', deficitEn: 'I Straight; II Above (most common); III Lower (articular); IV Through; V cRush (worst)', jump: { kind: 'bone', id: 'radius_l' } },
+      { key: 'fx_odontoid', nameZh: '齿状突 Anderson-D’Alonzo', nameEn: 'Odontoid (Anderson-D’Alonzo)', siteZh: '枢椎 C2 · 骨不连风险分层', siteEn: 'C2 dens · Nonunion risk', deficitZh: 'I 尖端斜行（稳定）；II 颈部基底部（血供差、骨不连率最高）；III 延及 C2 椎体（松质骨血供好、多支具愈合）', deficitEn: 'I tip (stable); II waist/base (highest nonunion); III into C2 body (best healing)', jump: { kind: 'bone', id: 'c2_axis' } },
+    ],
+  },
 ]
 
 // 多系统双语临床病例推理题库（题干隐藏答案结构名，支持男/女多系统模型临床测验）
